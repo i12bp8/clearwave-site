@@ -77,12 +77,19 @@
       <!-- 3. Firmware -->
       <section class="card step" data-step="firmware" aria-labelledby="firmware-title" hidden>
         <h2 id="firmware-title">Choose a build</h2>
+        <label class="version-pick" id="version-pick" hidden>Version <select id="version"></select></label>
+        <p id="version-warning" class="caution-line" hidden>This is an older release. Newer releases may fix problems it has, and settings saved by a newer release may not carry over.</p>
         <fieldset class="choice" id="build-choice">
           <legend>Build</legend>
           <label><input type="radio" name="build" value="rx" checked><span class="option"><span class="option-title">Receive only <em>Recommended</em></span><span class="option-text">Listen, scan and run apps with transmission disabled.</span></span></label>
           <label><input type="radio" name="build" value="tx"><span class="option"><span class="option-title">Transmit</span><span class="option-text">Adds transmission. Select a band on the radio before using PTT.</span></span></label>
         </fieldset>
         <p id="firmware-detail" class="release-line"></p>
+        <details id="version-notes" class="technical notes" hidden>
+          <summary>What's new in <span id="notes-version"></span></summary>
+          <div id="notes"></div>
+          <p><a id="release-link" target="_blank" rel="noopener">Release on GitHub ↗</a></p>
+        </details>
         <details class="technical">
           <summary>Technical details</summary>
           <p>Writes <span data-release="pages"></span> application pages from 0x08002800 to <span data-release="last_address"></span> (<span data-release="padding"></span> bytes of padding) through factory bootloader 7.00.07. The bootloader, option bytes, calibration, boot logo, settings and assets are never written. After startup the radio can save settings, activity, edited channels and approved apps.</p>

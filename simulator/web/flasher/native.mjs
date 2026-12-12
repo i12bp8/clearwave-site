@@ -5,24 +5,64 @@ import { Radio } from "./radio.mjs";
 import { ImageError, prepare, sha256 } from "./firmware.mjs";
 import { openSerial, webSerialAvailable } from "./serial.mjs";
 import { SimRadio } from "./sim-radio.mjs";
+import { releaseDate, renderNotes } from "./notes.mjs";
 
 const $ = (id) => document.getElementById(id);
 const STEPS = ["connect", "backup", "firmware", "install", "done"];
 
 // The approved release: size, pages and SHA-256 come from release.json, written by
 // tools/approve_release.py after the full test suite passes on that exact image.
+// The site also serves every published release under firmware/<tag>/, listed
+// with its release notes in firmware/releases.json. The newest is the default.
 let release = null;
+let releaseTag = "";
+let releases = null;
 let digest = "";
+const TAG = /^v\d+\.\d+\.\d+(-beta\.\d+)?$/;
+const folder = () => releaseTag ? `firmware/${releaseTag}/` : "firmware/";
+
+async function loadReleases() {
+  if (releases) return releases;
+  try {
+    const response = await fetch("firmware/releases.json", { cache: "no-store" });
+    releases = response.ok ? ((await response.json()).releases ?? []).filter(item => TAG.test(item.tag)) : [];
+  } catch { releases = []; }
+  const pick = $("version");
+  pick.replaceChildren(...releases.map(item => {
+    const option = document.createElement("option");
+    option.value = item.current ? "" : item.tag;
+    const date = releaseDate(item.published);
+    option.textContent = item.version + (item.current ? " · Latest" : "") + (date ? " · " + date : "");
+    return option;
+  }));
+  const wanted = new URLSearchParams(location.search).get("version");
+  if (releases.some(item => item.tag === wanted && !item.current)) pick.value = wanted;
+  $("version-pick").hidden = releases.length < 2;
+  return releases;
+}
+
 async function loadRelease() {
-  if (release) return release;
-  const response = await fetch("firmware/release.json", { cache: "no-store" });
+  await loadReleases();
+  const tag = $("version").value;
+  if (tag && !TAG.test(tag)) throw new ImageError("Unknown release.");
+  if (release && tag === releaseTag) return release;
+  const response = await fetch((tag ? `firmware/${tag}/` : "firmware/") + "release.json", { cache: "no-store" });
   if (!response.ok) throw new ImageError("No approved release in this build.");
-  release = await response.json();
+  const next = await response.json();
+  if (tag && next.version !== tag.slice(1)) throw new ImageError("The release does not match the chosen version.");
+  release = next;
+  releaseTag = tag;
   digest = release.sha256;
   for (const node of document.querySelectorAll("[data-release]")) {
     const value = release[node.dataset.release];
     node.textContent = typeof value === "number" ? value.toLocaleString("en") : value;
   }
+  const item = releases.find(entry => tag ? entry.tag === tag : entry.current);
+  $("version-warning").hidden = !tag;
+  $("version-notes").hidden = !item?.notes;
+  $("notes-version").textContent = release.version;
+  $("notes").replaceChildren(...renderNotes(item?.notes));
+  if (item?.url?.startsWith("https://github.com/")) $("release-link").href = item.url;
   return release;
 }
 let attempted = false;
@@ -237,7 +277,7 @@ async function checkImage() {
       const value = entry[node.dataset.release] ?? release[node.dataset.release];
       node.textContent = typeof value === "number" ? value.toLocaleString("en") : value;
     }
-    const response = await fetch("firmware/" + file, { cache: "no-store" });
+    const response = await fetch(folder() + file, { cache: "no-store" });
     if (check !== imageCheck) return;
     if (!response.ok) throw new ImageError("Native build unavailable.");
     const image = await prepare(new Uint8Array(await response.arrayBuffer()), { sha256: digest });
@@ -254,7 +294,7 @@ function prepareSummary() {
   const rows = [
     ["Radio", state.demo ? "UV-K5(8) V3 (virtual)" : "UV-K5(8) V3 or UV-K1 · Verify below"],
     ["Backup", state.backup?.identity.firmware === "file" ? "Saved file, checked" : "Read and downloaded"],
-    ["Firmware", `ClearWave ${chosen().build} · ${state.firmware.sha256.slice(0, 12)}…`],
+    ["Firmware", `ClearWave ${release.version} ${chosen().build} · ${state.firmware.sha256.slice(0, 12)}…`],
 
   ];
   $("summary").replaceChildren(...rows.flatMap(([term, value]) => {
@@ -356,6 +396,7 @@ async function checkLocal() {
 checkLocal();
 $("backup-next").addEventListener("click", checkImage);
 for (const choice of document.querySelectorAll('input[name="build"]')) choice.addEventListener("change", checkImage);
+$("version").addEventListener("change", checkImage);
 $("firmware-next").addEventListener("click", prepareSummary);
 for (const box of document.querySelectorAll(".ack")) {
   box.addEventListener("change", countChecks);

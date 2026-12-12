@@ -17,7 +17,7 @@ const files = new Map([
   ["/lab", ["lab/index.html", "text/html"]],
   ["/lab/", ["lab/index.html", "text/html"]],
   ["/lab/lab.css", ["lab/lab.css", "text/css"]],
-  ...["studio","lab","viewer","protocol","serial"].map(name => [`/lab/${name}.mjs`, [`lab/${name}.mjs`, "text/javascript"]]),
+  ...["studio","lab","viewer","protocol","serial","notes"].map(name => [`/lab/${name}.mjs`, [`lab/${name}.mjs`, "text/javascript"]]),
   ["/guide.mjs", ["guide.mjs", "text/javascript"]],
   ["/index.html", ["index.html", "text/html"]],
   ["/", ["index.html", "text/html"]],
@@ -32,6 +32,7 @@ const files = new Map([
   ["/firmware/clearwave-native.bin", ["firmware/clearwave-native.bin", "application/octet-stream"]],
   ["/firmware/clearwave-native-tx.bin", ["firmware/clearwave-native-tx.bin", "application/octet-stream"]],
   ["/firmware/release.json", ["firmware/release.json", "application/json"]],
+  ["/firmware/releases.json", ["firmware/releases.json", "application/json"]],
   ["/apps/catalog.json", ["apps/catalog.json", "application/json"]],
   ...["signal-meter.cwa","ais.cwa","sstv.cwa","script.cwa","runtime.json","clearwave-sdk.zip"].map(name=>["/apps/"+name,["apps/"+name,"application/octet-stream"]]),
   ["/flasher.html", ["flasher.html", "text/html"]],
@@ -39,7 +40,7 @@ const files = new Map([
   ["/firmware/clearwave-rx-trial-081f5319.bin", ["firmware/clearwave-rx-trial-081f5319.bin", "application/octet-stream"]],
   ["/firmware/f4hwn.fusion.v7.0.0.bin", ["firmware/f4hwn.fusion.v7.0.0.bin", "application/octet-stream"]],
 ]);
-for (const module of ["native", "app", "radio", "protocol", "firmware", "logo", "default-logo", "serial", "sim-radio"]) {
+for (const module of ["native", "app", "radio", "protocol", "firmware", "logo", "default-logo", "serial", "sim-radio", "notes"]) {
   files.set(`/flasher/${module}.mjs`, [`flasher/${module}.mjs`, "text/javascript"]);
 }
 // Exercise the historical installer only in this private test server.
@@ -48,7 +49,10 @@ if (legacy) execFileSync("python3", ["tools/stage_firmware.py", profile]);
 for (const {file} of JSON.parse(await readFile("simulator/web/apps/catalog.json","utf8")).apps)
   files.set("/apps/"+file, ["apps/"+file, "application/octet-stream"]);
 const server = createServer(async (req, res) => {
-  const file = files.get(req.url.split("?")[0]);
+  const route = req.url.split("?")[0];
+  // Every archived release: firmware/<tag>/ holds the same three files.
+  const archived = route.match(/^\/(firmware\/v\d+\.\d+\.\d+(?:-beta\.\d+)?\/(?:release\.json|clearwave-native(?:-tx)?\.bin))$/);
+  const file = files.get(route) ?? (archived && [archived[1], "application/octet-stream"]);
   if (!file) return res.writeHead(404).end();
   try {
     const path = file[0];
@@ -427,7 +431,15 @@ try {
   await retry(() => evaluate('document.querySelector("#connect")?.disabled === false'));
   assert.equal(await evaluate('location.pathname'), "/lab");
   await retry(() => evaluate('document.querySelector("#example")?.options.length > 0'));
-  assert.equal(await evaluate('document.querySelectorAll("a[href*=flasher]").length'), preview ? 0 : 2);
+  assert.equal(await evaluate('document.querySelectorAll("a[href*=flasher]:not(#history a)").length'), preview ? 0 : 2);
+  // The Firmware tab lists every published release with its notes; older
+  // ones open the installer with that version chosen.
+  const published = await evaluate('fetch("/firmware/releases.json").then(r => r.ok ? r.json() : null)');
+  if (published) {
+    await retry(() => evaluate(`document.querySelectorAll("#history-list article").length === ${published.releases.length}`));
+    const older = published.releases.find(r => !r.current);
+    if (older) assert.equal(await evaluate(`[...document.querySelectorAll("#history a")].some(a => a.href.endsWith("flasher.html?version=${older.tag}"))`), true);
+  }
   assert.equal(await evaluate('document.querySelector("#welcome").hidden'), false);
   const labShot = async name => {
     if (process.env.CW_LAB_SHOTS) {
@@ -627,6 +639,20 @@ try {
     await retry(() => evaluate('!document.querySelector("#backup-next").disabled'));
     await evaluate('document.querySelector("#backup-next").click()');
     await retry(() => evaluate('!document.querySelector("#firmware-next").disabled'));
+    // Every published release is offered; an older one is checked against its
+    // own manifest and shows a warning.
+    const history = await evaluate('fetch("firmware/releases.json").then(r => r.ok ? r.json() : null)');
+    if (history?.releases.length > 1) {
+      assert.equal(await evaluate('document.querySelector("#version-pick").hidden'), false);
+      assert.equal(await evaluate('document.querySelectorAll("#version option").length'), history.releases.length);
+      const older = history.releases.find(r => !r.current);
+      await evaluate(`{ const s = document.querySelector("#version"); s.value = ${JSON.stringify(older.tag)}; s.dispatchEvent(new Event("change")); }`);
+      await retry(() => evaluate(`document.querySelector("#firmware-detail").textContent.includes(${JSON.stringify(older.version)}) && !document.querySelector("#firmware-next").disabled`));
+      assert.equal(await evaluate('document.querySelector("#version-warning").hidden'), false);
+      assert.equal(await evaluate('document.querySelector("#notes-version").textContent'), older.version);
+      await evaluate('{ const s = document.querySelector("#version"); s.value = ""; s.dispatchEvent(new Event("change")); }');
+      await retry(() => evaluate('document.querySelector("#version-warning").hidden && !document.querySelector("#firmware-next").disabled'));
+    }
     // Choose the transmit build: it adds its own acknowledgement.
     await evaluate('document.querySelector("input[name=build][value=tx]").click()');
     await retry(() => evaluate('document.querySelector("#firmware-detail").textContent.includes("Transmit") && !document.querySelector("#firmware-next").disabled'));

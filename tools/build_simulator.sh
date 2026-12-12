@@ -28,7 +28,7 @@ for item in lab apps flasher.html firmware flasher screens; do
 done
 mkdir -p "$output/lab"
 cp simulator/web/lab/{index.html,lab.css,lab.mjs,viewer.mjs,studio.mjs} "$output/lab/"
-cp simulator/web/flasher/{serial,protocol}.mjs "$output/lab/"
+cp simulator/web/flasher/{serial,protocol,notes}.mjs "$output/lab/"
 # Installable apps (tools/build_apps.sh packages them and writes the catalog).
 mkdir -p "$output/apps"
 cp simulator/web/apps/{catalog,runtime}.json simulator/web/apps/*.cwa "$output/apps/"
@@ -39,7 +39,7 @@ release=simulator/web/firmware/release.json
 if [[ -z "${CW_PREVIEW:-}" && -f target/clearwave-native.bin && -f $release ]] && python3 -c 'import hashlib, json, sys; r = json.load(open(sys.argv[1])); d = open(sys.argv[2], "rb").read(); sys.exit(not (len(d) == r["size"] and hashlib.sha256(d).hexdigest() == r["sha256"]))' "$release" target/clearwave-native.bin; then
     node simulator/native-image.test.mjs
     mkdir -p "$output"/{flasher,firmware}
-    cp simulator/web/flasher/{native,radio,protocol,firmware,serial,sim-radio}.mjs "$output/flasher/"
+    cp simulator/web/flasher/{native,radio,protocol,firmware,serial,sim-radio,notes}.mjs "$output/flasher/"
     cp target/clearwave-native.bin "$release" "$output/firmware/"
     # The transmit build is offered only when it also matches the approved release.
     if [[ -f target/clearwave-native-tx.bin ]] && python3 -c 'import hashlib, json, sys; r = json.load(open(sys.argv[1]))["transmit"]; d = open(sys.argv[2], "rb").read(); sys.exit(not (len(d) == r["size"] and hashlib.sha256(d).hexdigest() == r["sha256"]))' "$release" target/clearwave-native-tx.bin; then

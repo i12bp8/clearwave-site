@@ -179,6 +179,14 @@ textarea,pre { width:100%; min-width:0; border:none; border-radius:12px; color:#
 #apps>p { font-size:.92rem; margin:1.25rem 0 }
 .catalog .entry { padding:1.2rem .25rem }
 #firmware { max-width:46rem; margin-inline:auto }
+#history { margin:1rem 0 }
+#history summary { cursor:pointer; font-weight:600 }
+.history-item { border-top:1px solid var(--line); padding:.8rem 0 }
+.history-item h3 { margin:.2rem 0 .4rem; font-size:1rem }
+.history-item small { color:var(--muted); font-weight:400 }
+.history-item h4 { margin:.6rem 0 .2rem; font-size:.88rem }
+.history-item ul { margin:.2rem 0; padding-left:1.2rem }
+.history-item p, .history-item li { font-size:.88rem }
 #result { font-size:.8rem; color:#345854 }
 @media(max-width:760px){
   #script,#rust { grid-template-columns:minmax(0,1fr) }

@@ -448,6 +448,12 @@ button.side-ptt[aria-pressed=true] { background:#e85e0c; }
 .choice .option-title { display: flex; align-items: center; gap: .1rem; font-weight: 650; }
 .choice .option-text { color: var(--muted); }
 .release-line { font-weight: 600; }
+.version-pick { display: flex; align-items: center; gap: .6rem; margin: 0 0 1rem; font-weight: 600; }
+.version-pick select { font: inherit; font-weight: 400; padding: .35rem .5rem; border-radius: 8px; border: 1px solid var(--line, #ccd); background: white; }
+.caution-line { margin: -.4rem 0 1rem; padding: .6rem .8rem; border-radius: 10px; background: #fff4e5; color: #6b3d00; font-size: .88rem; }
+.notes h4 { margin: .8rem 0 .2rem; font-size: .9rem; color: var(--ink, inherit); }
+.notes ul { margin: .3rem 0; padding-left: 1.2rem; }
+.notes li { margin: .2rem 0; }
 .technical code { overflow-wrap: anywhere; font-size: .78rem; }
 
 /* Installation review */

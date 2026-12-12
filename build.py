@@ -11,6 +11,8 @@ import struct
 import subprocess
 import zlib
 
+from latest import ASSETS, TAG
+
 SITE = Path(__file__).resolve().parent
 
 
@@ -35,6 +37,29 @@ def verify_release(path, pinned):
         require(entry["pages"] == pages and entry["padding"] == 256 * pages - n
                 and entry["last_address"] == f"0x{0x80027ff + 256*pages:08X}", name + " geometry")
     return info
+
+
+def publish_releases(archive, firmware, current):
+    """Serve every archived release under firmware/<tag>/ with a releases.json
+    index. Each one is checked against the manifest reviewed in its own tag."""
+    index = json.loads((archive / "index.json").read_text())
+    require(any(item["version"] == current["version"] for item in index), "Current release missing from the archive")
+    listing = []
+    for item in index:
+        tag = item["tag"]
+        require(re.fullmatch(TAG, tag) and item["version"] == tag[1:], "Unexpected tag " + tag)
+        require(item["url"].startswith("https://github.com/") and isinstance(item["notes"], str), tag + " metadata")
+        info = verify_release(archive / tag, archive / tag / "pinned.json")
+        require(info["version"] == item["version"], tag + " version")
+        if item["version"] == current["version"]:
+            require((archive / tag / "release.json").read_bytes() == (firmware / "release.json").read_bytes(),
+                    "Archived and current release differ")
+        (firmware / tag).mkdir()
+        for name in ASSETS:
+            shutil.copy2(archive / tag / name, firmware / tag / name)
+        listing.append(dict(item, current=item["version"] == current["version"]))
+    (firmware / "releases.json").write_text(json.dumps({"releases": listing}, indent=2) + "\n")
+    return listing
 
 
 def verify_apps(folder):
@@ -142,6 +167,7 @@ def main():
     parser.add_argument("--base", default="")
     parser.add_argument("--local", action="store_true", help="Use staged tree IDs for unpublished snapshots")
     parser.add_argument("--test", action="store_true")
+    parser.add_argument("--releases", type=Path, help="Archive written by latest.py: every published release")
     args = parser.parse_args()
     fw, apps, release, work = (p.resolve() for p in (args.firmware, args.apps, args.release, args.work))
     manifest = Path("simulator/web/firmware/release.json")
@@ -175,8 +201,10 @@ def main():
     subprocess.run(["bash", "tools/build_simulator.sh"], cwd=work, check=True)
     out = work / "target/clearwave-simulator"
     shutil.copytree(work / "simulator/web/screens", out / "screens")
-    verify_release(out / "firmware", fw / manifest)
+    current = verify_release(out / "firmware", fw / manifest)
     verify_apps(out / "apps")
+    if args.releases:
+        publish_releases(args.releases.resolve(), out / "firmware", current)
     if args.test:
         subprocess.run(["node", "simulator/studio.test.mjs"], cwd=work, check=True)
         subprocess.run(["node", "simulator/browser.test.mjs", "--public"], cwd=work, check=True)

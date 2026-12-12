@@ -2,6 +2,7 @@
 import { paintLcd, fromPages } from "/lcd-paint.mjs";
 import { openSerial, webSerialAvailable, PORT_FILTERS } from "./serial.mjs";
 import { encode, Decoder, MSG, deviceInfoRequest, cString } from "./protocol.mjs";
+import { releaseDate, renderNotes } from "./notes.mjs";
 import { compile, examples, pack, hash, validPackage } from "./studio.mjs";
 import { Viewer, receiveRecord } from "./viewer.mjs";
 
@@ -557,8 +558,45 @@ try {
     $("start-install").textContent = "Install ClearWave →";
     $("release").hidden = false;
     $("unavailable")?.remove();
+    showHistory();
   }
 } catch { /* no installer in this build */ }
+
+// Every published release with its notes. Older ones open the installer with
+// that version chosen; the installer warns before an older image is written.
+async function showHistory() {
+  try {
+    const response = await fetch("/firmware/releases.json", { cache: "no-store" });
+    if (!response.ok) return;
+    const releases = ((await response.json()).releases ?? []).filter(item => /^v\d+\.\d+\.\d+(-beta\.\d+)?$/.test(item.tag));
+    $("history-list").replaceChildren(...releases.map(item => {
+      const article = document.createElement("article");
+      article.className = "history-item";
+      const title = document.createElement("h3");
+      title.textContent = "ClearWave " + item.version;
+      const meta = document.createElement("small");
+      meta.textContent = [item.current ? "Latest" : "", item.prerelease ? "Beta" : "", releaseDate(item.published)].filter(Boolean).join(" · ");
+      title.append(" ", meta);
+      const links = document.createElement("p");
+      const install = document.createElement("a");
+      install.href = "/flasher.html";
+      if (!item.current) install.href += "?version=" + item.tag;
+      install.textContent = item.current ? "Install this version →" : "Install this older version →";
+      links.append(install);
+      if (item.url?.startsWith("https://github.com/")) {
+        const page = document.createElement("a");
+        page.href = item.url;
+        page.target = "_blank";
+        page.rel = "noopener noreferrer";
+        page.textContent = "Release on GitHub ↗";
+        links.append(" · ", page);
+      }
+      article.append(title, ...renderNotes(item.notes), links);
+      return article;
+    }));
+    $("history").hidden = !releases.length;
+  } catch { /* the list is optional */ }
+}
 try {
   const response = await fetch("/clearwave_simulator.wasm");
   wasm = (await WebAssembly.instantiate(await response.arrayBuffer())).instance.exports;

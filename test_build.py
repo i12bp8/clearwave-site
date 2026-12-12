@@ -73,6 +73,69 @@ class SiteTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     latest.latest("example", self.root / "bad")
 
+    def release(self, folder, version, image):
+        folder.mkdir(parents=True)
+        item = dict(file="clearwave-native.bin", size=256, pages=1, padding=0,
+                    last_address="0x080028FF", sha256=hashlib.sha256(image).hexdigest())
+        tx = dict(item, file="clearwave-native-tx.bin")
+        for entry in [item, tx]:
+            (folder / entry["file"]).write_bytes(image)
+        manifest = json.dumps(dict(item, version=version, transmit=tx)).encode()
+        (folder / "release.json").write_bytes(manifest)
+        return manifest
+
+    def test_archive_serves_every_release_checked_against_its_tag(self):
+        image = struct.pack("<II", 0x20004000, 0x8002809) + bytes(248)
+        archive, firmware = self.root / "releases", self.root / "firmware"
+        firmware.mkdir()
+        index = []
+        for version in ("0.1.0-beta.3", "0.1.0-beta.2"):
+            manifest = self.release(archive / ("v" + version), version, image)
+            (archive / ("v" + version) / "pinned.json").write_bytes(manifest)
+            index.append(dict(tag="v" + version, version=version, published="2026", prerelease=True,
+                              url="https://github.com/example/clearwave-firmware/releases/tag/v" + version,
+                              notes="### Changes\n- Remove apps"))
+        (archive / "index.json").write_text(json.dumps(index))
+        current = self.release(firmware / "current", "0.1.0-beta.3", image)
+        (firmware / "release.json").write_bytes(current)
+        listing = build.publish_releases(archive, firmware, json.loads(current))
+        self.assertEqual([(r["tag"], r["current"]) for r in listing], [("v0.1.0-beta.3", True), ("v0.1.0-beta.2", False)])
+        self.assertEqual(json.loads((firmware / "releases.json").read_text())["releases"][1]["notes"], "### Changes\n- Remove apps")
+        self.assertEqual((firmware / "v0.1.0-beta.2" / "clearwave-native.bin").read_bytes(), image)
+        # An older release whose manifest differs from its tag is refused.
+        (archive / "v0.1.0-beta.2" / "pinned.json").write_bytes(b"{}")
+        fresh = self.root / "fresh"
+        fresh.mkdir()
+        (fresh / "release.json").write_bytes(current)
+        with self.assertRaisesRegex(ValueError, "tag"):
+            build.publish_releases(archive, fresh, json.loads(current))
+        # The current release must be in the archive.
+        (archive / "index.json").write_text(json.dumps(index[1:]))
+        with self.assertRaisesRegex(ValueError, "missing"):
+            build.publish_releases(archive, firmware, json.loads(current))
+
+    def test_archive_downloads_published_releases_newest_first(self):
+        def meta(tag, published, **extra):
+            m = dict(tag_name=tag, draft=False, prerelease=True, published_at=published, body="Notes " + tag,
+                     html_url="https://github.com/example/clearwave-firmware/releases/tag/" + tag, assets=[])
+            for name in latest.ASSETS:
+                m["assets"].append(dict(name=name, browser_download_url=
+                                        f"https://github.com/example/clearwave-firmware/releases/download/{tag}/{name}"))
+            return dict(m, **extra)
+        listing = [meta("v0.1.0-beta.2", "2026-01-02"), meta("v0.1.0-beta.3", "2026-01-03"),
+                   meta("v0.1.0-beta.9", "2026-01-09", draft=True), meta("nightly", "2026-01-10")]
+        replies = [json.dumps(listing)]
+        for tag in ("v0.1.0-beta.3", "v0.1.0-beta.2"):
+            replies += [json.dumps({"version": tag[1:]}).encode(), b"rx", b"tx", b"{}"]
+        with patch.object(latest, "fetch", side_effect=replies) as fetch:
+            self.assertEqual(latest.archive("example", self.root / "a"), ["v0.1.0-beta.3", "v0.1.0-beta.2"])
+        self.assertIn("raw.githubusercontent.com/example/clearwave-firmware/v0.1.0-beta.3/", fetch.call_args_list[4][0][0])
+        index = json.loads((self.root / "a" / "index.json").read_text())
+        self.assertEqual(index[0]["notes"], "Notes v0.1.0-beta.3")
+        with patch.object(latest, "fetch", return_value=json.dumps([meta("v0.1.0-beta.3", "1", html_url="https://evil.example/")])):
+            with self.assertRaises(ValueError):
+                latest.archive("example", self.root / "b")
+
     def test_pages_prefix(self):
         page = self.root / "index.html"
         page.write_text('<a href="/lab">Lab</a><a href="https://example.org/">External</a>')
