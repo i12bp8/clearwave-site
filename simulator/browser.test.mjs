@@ -503,7 +503,7 @@ try {
           const type = plain[0] | plain[1] << 8, p = plain.slice(4);
 
           if (type === 0x7c13) {
-            stream.enqueue(encode(0x7c94,Uint8Array.of(loaded.length,64,p[0],Math.min(7,loaded.length-p[0]),...loaded.slice(p[0],p[0]+7).flat())));
+            stream.enqueue(encode(0x7c94,Uint8Array.of(loaded.length,window.appLimit ?? 64,p[0],Math.min(7,loaded.length-p[0]),...loaded.slice(p[0],p[0]+7).flat())));
           } else if (type === 0x7c10) {
             window.installed = [...p];
             stream.enqueue(encode(0x7c90, Uint8Array.of(0,0,0)));
@@ -570,6 +570,15 @@ try {
   await evaluate('document.querySelector("#connect").click()');
   await retry(() => evaluate('!document.body.classList.contains("live") && !document.querySelector("#connect").disabled'));
   assert.equal(await evaluate('sessionStorage.getItem("clearwave.lab.cable")'), null);
+  // A radio whose app area holds only another firmware's data reports no usable slots.
+  await evaluate(fakeRadio);
+  await evaluate('window.appLimit = 0; document.querySelector("#connect").click()');
+  await retry(() => evaluate('document.querySelector("#slots").textContent === "No free app space"'));
+  assert.match(await evaluate('document.querySelector("#slots-note").textContent'), /another firmware/);
+  assert.deepEqual(await evaluate('[...document.querySelectorAll("#catalog button")].map(b => [b.textContent, b.disabled])'),
+    catalog.map(() => ["No space", true]));
+  await evaluate('document.querySelector("#connect").click()');
+  await retry(() => evaluate('!document.body.classList.contains("live") && !document.querySelector("#connect").disabled'));
   await evaluate('location.href="/"');
   await retry(() => evaluate('document.querySelector("#sim-status")?.dataset.ready === "true"'));
   if (!preview) {

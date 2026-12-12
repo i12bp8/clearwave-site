@@ -285,7 +285,15 @@ async function readInventory() {
 }
 
 async function catalog() {
-  $("slots").textContent = inventory ? inventory.names.length + " of " + inventory.limit + " installed" : "Up to 64 apps";
+  const protectedSlots = inventory ? 64 - inventory.limit : 0;
+  $("slots").textContent = !inventory ? "Up to 64 apps"
+    : inventory.limit === 0 ? "No free app space"
+    : inventory.names.length + " of " + inventory.limit + " installed";
+  $("slots-note").textContent = !inventory ? "Protected slots stay untouched"
+    : inventory.limit === 0 ? "All 64 slots hold another firmware's data or unreadable data. ClearWave leaves them untouched."
+    : inventory.names.length >= inventory.limit ? "No free slots. Installed apps can still be updated."
+    : protectedSlots ? protectedSlots + (protectedSlots === 1 ? " slot holds" : " slots hold") + " other data and stays untouched"
+    : "Protected slots stay untouched";
   $("inventory").hidden = !inventory?.names.length;
   $("titles").replaceChildren(...(inventory?.names ?? []).map(name => {
     const li = document.createElement("li"); li.textContent = name; return li;
@@ -321,7 +329,9 @@ async function catalog() {
     }
     title.append(caption);
     const b = document.createElement("button");
-    b.textContent = inventory?.names.includes(app.name) ? "Update" : inventory && !canInstall(app.name) ? "Full" : "Install";
+    const noSpace = inventory && !canInstall(app.name);
+    b.textContent = inventory?.names.includes(app.name) ? "Update" : noSpace ? "No space" : "Install";
+    b.title = noSpace ? (inventory.limit === 0 ? "This radio has no app slots ClearWave can use." : "All usable app slots are taken.") : "";
     b.disabled = !cable || !viewer?.ready || installing || !canInstall(app.name);
     b.hidden = !cable;
     b.onclick = () => installApp(app);
