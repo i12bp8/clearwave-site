@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Try ClearWave, open-source Rust firmware for the Quansheng UV-K5(8) V3. Scan sample channels in your browser, explore radio apps and read the beta guide.">
+  <meta name="theme-color" content="#f6f5f2">
+  <title>ClearWave — Open-source firmware for the Quansheng UV-K5(8) V3</title>
+  <link rel="stylesheet" href="sim.css">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script type="module" src="sim.mjs"></script>
+</head>
+<body class="home">
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <a class="wordmark" href="#top" aria-label="ClearWave home"><svg class="mark" viewBox="0 0 80 32" aria-hidden="true" focusable="false"><path d="M2.00 16.00 L2.63 15.99 L3.27 15.97 L3.90 15.91 L4.53 15.82 L5.17 15.69 L5.80 15.53 L6.43 15.32 L7.07 15.08 L7.70 14.81 L8.33 14.52 L8.97 14.20 L9.60 13.88 L10.23 13.55 L10.87 13.23 L11.50 12.92 L12.13 12.65 L12.77 12.41 L13.40 12.22 L14.03 12.09 L14.67 12.02 L15.30 12.03 L15.93 12.12 L16.57 12.29 L17.20 12.56 L17.83 12.91 L18.47 13.36 L19.10 13.90 L19.73 14.52 L20.37 15.22 L21.00 16.00 L21.63 16.84 L22.27 17.73 L22.90 18.66 L23.53 19.62 L24.17 20.59 L24.80 21.56 L25.43 22.51 L26.07 23.42 L26.70 24.28 L27.33 25.07 L27.97 25.78 L28.60 26.40 L29.23 26.90 L29.87 27.29 L30.50 27.54 L31.13 27.66 L31.77 27.64 L32.40 27.47 L33.03 27.15 L33.67 26.69 L34.30 26.08 L34.93 25.35 L35.57 24.48 L36.20 23.50 L36.83 22.42 L37.47 21.24 L38.10 20.00 L38.73 18.70 L39.37 17.36 L40.00 16.00 L40.63 14.64 L41.27 13.30 L41.90 12.00 L42.53 10.76 L43.17 9.58 L43.80 8.50 L44.43 7.52 L45.07 6.65 L45.70 5.92 L46.33 5.31 L46.97 4.85 L47.60 4.53 L48.23 4.36 L48.87 4.34 L49.50 4.46 L50.13 4.71 L50.77 5.10 L51.40 5.60 L52.03 6.22 L52.67 6.93 L53.30 7.72 L53.93 8.58 L54.57 9.49 L55.20 10.44 L55.83 11.41 L56.47 12.38 L57.10 13.34 L57.73 14.27 L58.37 15.16 L59.00 16.00 L59.63 16.78 L60.27 17.48 L60.90 18.10 L61.53 18.64 L62.17 19.09 L62.80 19.44 L63.43 19.71 L64.07 19.88 L64.70 19.97 L65.33 19.98 L65.97 19.91 L66.60 19.78 L67.23 19.59 L67.87 19.35 L68.50 19.08 L69.13 18.77 L69.77 18.45 L70.40 18.12 L71.03 17.80 L71.67 17.48 L72.30 17.19 L72.93 16.92 L73.57 16.68 L74.20 16.47 L74.83 16.31 L75.47 16.18 L76.10 16.09 L76.73 16.03 L77.37 16.01 L78.00 16.00"/></svg>ClearWave</a>
+    <nav aria-label="Sections">
+      <a href="#top" aria-current="page">Simulator</a>
+      <a href="docs.html">Guide</a>
+      <a href="/lab">Lab</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="live-dot"></span> Quansheng UV-K5(8) V3</p>
+        <h1 id="hero-title">Try ClearWave<span>.</span></h1>
+        <p class="lede">Open-source firmware for your handheld, written in Rust. Try a scan on the radio here. No cable or download needed.</p>
+        <div class="shortcuts" aria-label="Try a radio shortcut">
+          <button data-demo="channels" aria-pressed="false" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h1m4 0h13M3 12h1m4 0h13M3 19h1m4 0h10"/></svg><span>Find a saved channel</span><kbd>✱</kbd></button>
+          <button data-demo="controls" aria-pressed="false" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 17h10m4 0h4M7 3h4v6H7zM13 14h4v6h-4z"/></svg><span>Adjust squelch or step</span><kbd>F</kbd></button>
+          <button data-demo="settings" aria-pressed="false" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM3 12h18M7 8h4M7 16h7"/></svg><span>Change display settings</span><kbd>M</kbd><kbd>3</kbd></button>
+          <button data-demo="scan" aria-pressed="false" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v3m0 14v3M2 12h3m14 0h3M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 12l4-4"/></svg><span>Scan channels or a range</span><kbd>M</kbd><kbd>4</kbd></button>
+          <button data-demo="apps" aria-pressed="false" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>Spectrum and apps</span><kbd>M</kbd><kbd>5</kbd></button>
+        </div>
+        <p class="fineprint">Simulated signals · Four sample channels</p>
+        <div class="explore"><a href="/lab/#create">Build a radio app →</a><a href="docs.html#doc-lab">Experimental beta guide</a></div>
+      </div>
+      <section class="device" id="simulator" tabindex="-1" aria-label="Interactive ClearWave radio">
+        <svg class="waves" viewBox="0 0 640 680" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+        <div class="handset" id="keys" aria-label="Radio keys" inert>
+          <div class="antenna" aria-hidden="true"></div>
+          <div class="knob" aria-hidden="true"><span></span></div>
+          <button class="side side-ptt" type="button" id="ptt" title="Hold for simulated PTT" aria-label="Hold for simulated push to talk"></button>
+          <button type="button" class="side side-scan" data-key="16" title="Upper side key" aria-label="Upper side key"></button>
+          <button type="button" class="side side-tune" data-key="17" title="Lower side key" aria-label="Lower side key"></button>
+          <div class="bezel">
+            <i class="screw tl"></i><i class="screw tr"></i><i class="screw bl"></i><i class="screw br"></i>
+            <div class="window">
+              <canvas id="lcd" width="1024" height="640" role="img" aria-label="ClearWave 128 by 64 pixel LCD"></canvas>
+            </div>
+            <div class="bezel-row">
+              <button class="key key-m" data-key="10" aria-label="Menu">M</button>
+              <div class="plate" aria-hidden="true"><svg viewBox="0 0 80 32"><path d="M2.00 16.00 L2.63 15.99 L3.27 15.97 L3.90 15.91 L4.53 15.82 L5.17 15.69 L5.80 15.53 L6.43 15.32 L7.07 15.08 L7.70 14.81 L8.33 14.52 L8.97 14.20 L9.60 13.88 L10.23 13.55 L10.87 13.23 L11.50 12.92 L12.13 12.65 L12.77 12.41 L13.40 12.22 L14.03 12.09 L14.67 12.02 L15.30 12.03 L15.93 12.12 L16.57 12.29 L17.20 12.56 L17.83 12.91 L18.47 13.36 L19.10 13.90 L19.73 14.52 L20.37 15.22 L21.00 16.00 L21.63 16.84 L22.27 17.73 L22.90 18.66 L23.53 19.62 L24.17 20.59 L24.80 21.56 L25.43 22.51 L26.07 23.42 L26.70 24.28 L27.33 25.07 L27.97 25.78 L28.60 26.40 L29.23 26.90 L29.87 27.29 L30.50 27.54 L31.13 27.66 L31.77 27.64 L32.40 27.47 L33.03 27.15 L33.67 26.69 L34.30 26.08 L34.93 25.35 L35.57 24.48 L36.20 23.50 L36.83 22.42 L37.47 21.24 L38.10 20.00 L38.73 18.70 L39.37 17.36 L40.00 16.00 L40.63 14.64 L41.27 13.30 L41.90 12.00 L42.53 10.76 L43.17 9.58 L43.80 8.50 L44.43 7.52 L45.07 6.65 L45.70 5.92 L46.33 5.31 L46.97 4.85 L47.60 4.53 L48.23 4.36 L48.87 4.34 L49.50 4.46 L50.13 4.71 L50.77 5.10 L51.40 5.60 L52.03 6.22 L52.67 6.93 L53.30 7.72 L53.93 8.58 L54.57 9.49 L55.20 10.44 L55.83 11.41 L56.47 12.38 L57.10 13.34 L57.73 14.27 L58.37 15.16 L59.00 16.00 L59.63 16.78 L60.27 17.48 L60.90 18.10 L61.53 18.64 L62.17 19.09 L62.80 19.44 L63.43 19.71 L64.07 19.88 L64.70 19.97 L65.33 19.98 L65.97 19.91 L66.60 19.78 L67.23 19.59 L67.87 19.35 L68.50 19.08 L69.13 18.77 L69.77 18.45 L70.40 18.12 L71.03 17.80 L71.67 17.48 L72.30 17.19 L72.93 16.92 L73.57 16.68 L74.20 16.47 L74.83 16.31 L75.47 16.18 L76.10 16.09 L76.73 16.03 L77.37 16.01 L78.00 16.00"/></svg>ClearWave</div>
+            </div>
+          </div>
+          <div class="body">
+            <div class="nav-keys" aria-label="Arrow and exit keys">
+              <button class="key key-arrow" data-key="12" aria-label="Up"><svg viewBox="0 0 20 12"><path d="M3 9 L10 3 L17 9"/></svg></button>
+              <div class="grille" aria-hidden="true"><span></span><span></span></div>
+              <button class="key key-arrow" data-key="13" aria-label="Down"><svg viewBox="0 0 20 12"><path d="M3 3 L10 9 L17 3"/></svg></button>
+              <button class="key key-exit" data-key="11">EXIT</button>
+            </div>
+            <div class="keypad" aria-label="Number keys">
+              <button class="key" data-key="1">1</button><button class="key" data-key="2">2</button><button class="key" data-key="3">3</button><button class="key" data-key="14" aria-label="Star, channels or delete digit">✱</button>
+              <button class="key" data-key="4">4</button><button class="key" data-key="5">5</button><button class="key" data-key="6">6</button><button class="key" data-key="0">0</button>
+              <button class="key" data-key="7">7</button><button class="key" data-key="8">8</button><button class="key" data-key="9">9</button><button class="key" data-key="15" aria-label="F, tune or home">F</button>
+            </div>
+          </div>
+        </div>
+        <div class="device-strip">
+          <p id="sim-status" role="status" aria-live="polite">Loading the simulator…</p>
+          <button class="link" id="reset">↺ Reset</button>
+        </div>
+      </section>
+
+    </section>
+
+      <details class="tune" id="inputs" aria-label="Simulated conditions" inert>
+        <summary>Keyboard &amp; simulator controls</summary>
+        <div class="knobs">
+        <p class="keys"><kbd>Enter</kbd> Menu <kbd>Esc</kbd> Back <kbd>↑</kbd><kbd>↓</kbd> Step <kbd>S</kbd> Scan <kbd>F</kbd> Tune <kbd>*</kbd> Channels</p>
+        <label>Signal <input id="signal" type="range" min="0" max="8" value="5"> <output id="signal-value" for="signal">5 / 8</output></label>
+        <label>Battery <input id="battery" type="range" min="0" max="100" value="74"> <output id="battery-value" for="battery">74%</output></label>
+        <span class="actions">
+          <button class="link" id="screenshot">Save screen</button>
+          <button class="link" id="save-settings">Save settings</button>
+          <button class="link" id="forget-settings">Forget settings</button>
+
+        </span>
+        <p id="save-status" role="status">Saved settings stay in this browser. Reset reloads them.</p>
+        </div>
+      </details>
+
+    <section class="field-guide" aria-labelledby="guide-title">
+      <div>
+        <p class="eyebrow">Everyday controls</p>
+        <h2 id="guide-title">Know your way back.</h2>
+        <p class="sub">Use the same keys to move around, change a setting or cancel an edit. Try them on the handset above.</p>
+        <a href="docs.html">Open the radio guide →</a>
+      </div>
+      <dl>
+        <div><dt><kbd>M</kbd></dt><dd>Open the menu or confirm a choice.</dd></div>
+        <div><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Move through a list or adjust a value.</dd></div>
+        <div><dt><kbd>EXIT</kbd></dt><dd>Go back one screen or cancel an edit.</dd></div>
+        <div><dt><kbd>✱</kbd></dt><dd>Open Channels from home or erase a digit.</dd></div>
+        <div><dt><kbd>F</kbd></dt><dd>Open Tune from home. From a menu, go home.</dd></div>
+      </dl>
+    </section>
+    <section id="about">
+      <div>
+        <p class="eyebrow">Try a scan</p>
+        <h2>Find a signal.</h2>
+      </div>
+      <div>
+        <p>Press the upper side key twice, or press S twice on your keyboard. The simulator has a signal on Ridge. Turn the signal slider down to watch scanning resume.</p>
+        <p>Press M to stay on a station, or EXIT to return to where you started.</p>
+        <a href="docs.html#doc-scan">Scan a frequency range →</a>
+      </div>
+    </section>
+    <section class="project" aria-labelledby="project-title">
+      <div>
+        <p class="eyebrow">Experimental beta</p>
+        <h2 id="project-title">From the browser<br>to your radio.</h2>
+        <a href="/lab/">Open Radio Lab →</a>
+      </div>
+      <div>
+        <h3>Will it run on my Quansheng?</h3>
+        <p>ClearWave targets the UV-K5(8) V3 with a PY32F071. Check your board before installing. This beta has only been tested in software. Start with the <a href="docs.html#doc-lab">compatibility and backup guide</a>.</p>
+        <h3>What can I build?</h3>
+        <p>Run a signal meter in the script editor or study the Rust receivers for AIS and slow-scan television. The <a href="/lab/#apps">app catalog</a> links each package to its source.</p>
+        <h3>How can I contribute?</h3>
+        <p>Report a tricky key sequence, improve a guide or share an app. The <a href="https://github.com/i12bp8/clearwave-firmware">firmware</a>, <a href="https://github.com/i12bp8/clearwave-apps">apps</a> and <a href="https://github.com/i12bp8/clearwave-site">website</a> are open on GitHub.</p>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <p>ClearWave · Apache-2.0 · Independent of Quansheng</p>
+    <a href="docs.html#doc-credits">Credits and sources</a>
+  </footer>
+</body>
+</html>

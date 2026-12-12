@@ -1,0 +1,13 @@
+/.reference/
+/backups/
+/build/
+/target/
+__pycache__/
+/radio-apps/target/
+/work/
+/release/
+/firmware-source/
+/apps-source/
+/.venv/
+/simulator/web/apps/
+/simulator/web/screens/

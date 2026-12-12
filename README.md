@@ -1,0 +1,58 @@
+<a href="https://i12bp8.github.io/clearwave-site/lab/"><img width="100%" alt="ClearWave Radio Lab for the Quansheng UV-K5(8) V3" src="cover.svg"></a>
+
+<p align="center">
+  <strong>A browser workspace for the Quansheng UV-K5(8) V3</strong>
+</p>
+
+<p align="center">
+  <a href="https://github.com/i12bp8/clearwave-site/actions/workflows/pages.yml"><img alt="Build status" src="https://github.com/i12bp8/clearwave-site/actions/workflows/pages.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/i12bp8/clearwave-firmware/releases"><img alt="Experimental beta" src="https://img.shields.io/badge/firmware-experimental%20beta-ff893f?labelColor=203434"></a>
+  <a href="LICENSE"><img alt="Apache 2.0 license" src="https://img.shields.io/badge/license-Apache%202.0-88c7b5?labelColor=203434"></a>
+</p>
+
+<p align="center">
+  <strong><a href="https://i12bp8.github.io/clearwave-site/lab/">Launch Radio Lab →</a></strong><br>
+  <sub><a href="https://i12bp8.github.io/clearwave-site/">Simulator</a> &nbsp; · &nbsp; <a href="https://i12bp8.github.io/clearwave-site/docs.html">Guide</a> &nbsp; · &nbsp; <a href="https://github.com/i12bp8/clearwave-firmware">Firmware</a> &nbsp; · &nbsp; <a href="https://github.com/i12bp8/clearwave-apps">Apps</a></sub>
+</p>
+
+## Choose your starting point
+
+| If you want to… | Open |
+| --- | --- |
+| Test the keypad with sample signals | [Simulator](https://i12bp8.github.io/clearwave-site/) |
+| Check a radio running another firmware | [Compatibility and backups](https://i12bp8.github.io/clearwave-site/docs.html#doc-lab) |
+| Preview a script without disconnecting | [Create](https://i12bp8.github.io/clearwave-site/lab/#create) |
+| Inspect the source behind an app | [Catalog](https://i12bp8.github.io/clearwave-site/lab/#apps) |
+| Verify the deployed versions | [Source revisions](https://i12bp8.github.io/clearwave-site/sources.json) |
+
+The simulator, guide, builder and installer are static files. Web Serial runs in
+the browser. Backups stay on your computer. The experimental firmware has been
+tested in software only.
+
+## Run locally
+
+Check out the site, the firmware release tag and the apps main branch in sibling directories. Put the three public assets for that tag in `release/`. Install Rust 1.92.0 with the Wasm and ARM targets, GNU Arm binutils, Python 3.11+, Node 24 and Chromium.
+
+```sh
+python3 build.py ../clearwave-firmware ../clearwave-apps release work --owner OWNER --test
+python3 -m http.server 8000 --bind 127.0.0.1 --directory work/target/clearwave-simulator
+```
+
+Open [Radio Lab](http://127.0.0.1:8000/lab/). Use a new work directory for each build. Set `CHROMIUM` to the browser executable if needed.
+
+## How updates land
+
+The Pages workflow checks on pushes to main, twice an hour and on manual runs. It resolves the latest published stable release of `clearwave-firmware` once, checks out that exact tag and builds every reviewed app from `clearwave-apps/main`. All three repositories share one GitHub owner. The first deployment requires a published firmware release. Until a stable release such as `v1.0.0` exists, the newest published experimental beta matching `vN.N.N-beta.N` is used.
+
+Each release must include `release.json`, `clearwave-native.bin` and `clearwave-native-tx.bin`. The manifest must match the reviewed file in the tag byte for byte. The build checks both binaries, validates app headers and checksums, runs Chromium against a simulated radio and records the three revisions in `sources.json`. A failed run leaves the previous deployment in place.
+
+Choose GitHub Actions as the Pages source. Project hosting uses the repository path by default. Set the repository variable `PAGES_BASE` to `/` for a dedicated domain. Restrict the github-pages environment to main. Protect main in all three projects and require review for SDK, workflow and native-code changes. Keep release tags immutable. No cross-repository write token is needed.
+
+## Contributing
+
+[Report a problem or improve the site](CONTRIBUTING.md). Include the route,
+screen size and browser so others can reproduce your experience.
+
+---
+
+**Development disclosure** · Agentic AI helped develop the firmware, Radio Lab and tests.

@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#f8f8f5">
+  <meta name="description" content="Browse ClearWave apps, write a radio script, try it on a virtual LCD and connect your Quansheng UV-K5(8) V3.">
+  <title>ClearWave Radio Lab · Apps for the Quansheng UV-K5(8) V3</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/sim.css">
+  <link rel="stylesheet" href="/lab/lab.css">
+  <script type="module" src="/lab/lab.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="wordmark" href="/"><svg class="mark" viewBox="0 0 80 32" aria-hidden="true"><path d="M2 16 Q15 16 21 24 T39 16 T57 8 T78 16"/></svg>ClearWave</a>
+    <nav aria-label="Sections"><a href="/">Simulator</a><a href="/docs.html">Guide</a><a href="/lab" aria-current="page">Lab</a></nav>
+  </header>
+  <main id="main">
+    <div class="mast">
+      <div><p class="eyebrow">Quansheng · UV-K5(8) V3</p><h1>Radio Lab<span>.</span></h1></div>
+      <button id="connect" class="action" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 3v5m6-5v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg><span>Connect radio</span></button>
+    </div>
+    <div id="notice" class="notice" role="alert" hidden>
+      <div><strong id="notice-title"></strong><span id="notice-text"></span></div>
+      <a id="notice-action" class="action" hidden>Install ClearWave →</a>
+    </div>
+    <nav class="tabs" aria-label="Lab tools">
+      <a href="#remote">Remote</a><a href="#apps">Apps</a><a href="#create">Create</a><a href="#firmware">Firmware</a>
+    </nav>
+    <div id="welcome" hidden>
+      <h2>What’s on your radio?</h2>
+      <div class="paths">
+        <article class="first">
+          <svg viewBox="0 0 160 160" aria-hidden="true">
+            <g fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="92" cy="82" r="44"/><circle cx="92" cy="82" r="60"/><circle cx="92" cy="82" r="76"/>
+            </g>
+            <g transform="rotate(13 90 90)" stroke="#d7eae4" stroke-width="3" fill="#19292a">
+              <rect x="61" y="12" width="8" height="55" rx="4"/><rect x="98" y="45" width="16" height="15" rx="3"/>
+              <rect x="54" y="56" width="68" height="96" rx="9"/>
+              <rect x="63" y="67" width="50" height="27" rx="3" fill="#ffd292" stroke="none"/>
+              <path d="M70 81h9l5-7 6 13 5-6h10" stroke="#1b2b2c" fill="none"/>
+              <path d="M65 103h46m-46 6h46m-46 10h46m-46 8h46m-46 8h46" stroke-dasharray="9 3"/>
+            </g>
+          </svg>
+          <h3>Other firmware</h3>
+          <p>Install ClearWave first. The installer will guide you through compatibility and backup before you switch.</p>
+          <a id="start-install" class="action" href="#firmware">Check availability →</a>
+        </article>
+        <article>
+          <svg viewBox="0 0 160 160" aria-hidden="true">
+            <g fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="92" cy="82" r="44"/><circle cx="92" cy="82" r="60"/><circle cx="92" cy="82" r="76"/>
+            </g>
+            <g fill="white" stroke="#263b3b" stroke-width="4" stroke-linejoin="round" transform="rotate(18 90 80)">
+              <path d="M72 64V31h36v33z"/><rect x="64" y="61" rx="7" width="52" height="50"/>
+              <path d="M83 40v10m14-10v10M90 110v17q0 20 24 20h40" fill="none" stroke-width="7"/>
+              <path d="M78 86h6l6-9 5 16 5-7h4" fill="none" stroke="#e65a18" stroke-width="3"/>
+            </g>
+          </svg>
+          <h3>Already on ClearWave</h3>
+          <p>Plug in the programming cable and turn on the radio normally. Choose the cable in your browser.</p>
+          <button id="start-connect" class="action">Connect radio →</button>
+        </article>
+      </div>
+      <p class="tip">No radio handy? <a href="#apps">Browse apps</a> or <a href="#create">build your own</a> without a cable.</p>
+    </div>
+    <p id="status" role="status"></p>
+    <div class="workspace">
+      <div class="monitor">
+        <div class="panel">
+          <div class="labels"><span><i></i><span id="source">No radio</span></span><span>128 × 64</span></div>
+          <canvas id="lcd" width="512" height="320" aria-label="Radio display" role="img"></canvas>
+          <div class="strip"><span>ClearWave</span><button id="capture">Save screen ↓</button></div>
+        </div>
+      </div>
+      <div class="tools">
+        <section id="remote">
+          <h2>Receiver control</h2>
+          <p>Step through channels or enter a frequency to tune directly.</p>
+          <fieldset id="controls" disabled>
+          <form id="tuner">
+            <label for="frequency">Frequency in MHz</label>
+            <div class="pair"><input id="frequency" type="number" step="0.00001" min="18" max="1300" value="145.525" required><button class="action">Tune</button></div>
+          </form>
+          <div class="steps"><button data-op="2">↓ Step</button><button data-op="3">A / B</button><button data-op="1">↑ Step</button></div>
+          </fieldset>
+          <div class="note">Remote works only with a connected radio running ClearWave. The live display starts at once. To allow tuning, press <kbd>M 5 12</kbd> then <kbd>M</kbd> on the radio. EXIT or 60 seconds without use gives control back and restores your tuning.</div>
+        </section>
+        <section id="apps" hidden>
+          <div class="section-top"><h2>Radio apps</h2><a href="#create" class="action">Create an app →</a></div>
+          <div class="budget">
+            <div><strong id="slots">Up to 64 apps</strong><small>Protected slots stay untouched</small></div>
+            <div><strong>4,092 bytes</strong><small>Code per app</small></div>
+            <div><strong>4,000 bytes</strong><small>Assets per app</small></div>
+          </div>
+          <details id="inventory" hidden><summary>Installed on this radio</summary><ul id="titles"></ul></details>
+          <p><span class="offline-guide"><a href="#remote">Set up your radio</a> to install. </span>On ClearWave, open <kbd>M 5 12</kbd> and press <kbd>M</kbd> to link. Review each install on the radio. Find saved apps under Apps → Installed.</p>
+          <div id="catalog" class="catalog"><p class="note">Loading apps…</p></div>
+          <p id="app-progress" class="note" role="status" hidden></p>
+          <p class="note">Apps run with full access to the radio. Install only apps you trust.</p>
+        </section>
+        <section id="create" hidden>
+          <div class="section-top"><h2>Create an app</h2>
+          <div class="modes" role="group" aria-label="Project type">
+            <button data-editor="script" aria-pressed="true">Radio script</button>
+            <button data-editor="rust" aria-pressed="false">Rust SDK</button>
+          </div>
+          </div>
+          <div id="script">
+            <div class="editor">
+            <div class="fields">
+              <div><label for="project">App name</label><input id="project" maxlength="16" value="Channel Scout"></div>
+              <div><label for="example">Starter</label><select id="example"></select></div>
+            </div>
+            <div class="code-head"><label for="code">Program</label>
+              <button id="open-source">Open</button><button id="save-source">Save source</button>
+              <input type="file" id="script-file" accept=".cw,.txt" hidden>
+            </div>
+            <textarea id="code" rows="12" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
+            <div class="actions">
+              <button id="run" class="action">Run preview</button>
+              <button id="package">Download app</button>
+              <button id="send-app" disabled>Install</button>
+            </div>
+            <output id="result" role="status"></output>
+            </div>
+            <div class="preview-column">
+              <div class="panel">
+                <div class="labels"><span>Local preview</span><span>128 × 64</span></div>
+                <canvas width="512" height="320" id="preview-lcd" role="img" aria-label="Simulated script display"></canvas>
+              </div>
+        <div id="script-preview">
+          <div class="steps"><button data-script-key="2">↑</button><button data-script-key="3">↓</button><button data-script-key="1">M</button><button data-script-key="4">✱</button><button id="stop">Stop</button></div>
+          <label for="strength">Simulated signal <span id="signal-reading">120 / 511</span></label><input id="strength" type="range" min="0" max="511" value="120">
+          <output id="tuned"></output>
+        </div>
+
+            </div>
+            <div class="reference">
+              <p class="tip">Preview runs locally, even with your radio connected. Drafts save in this browser. An install with the same app name replaces it after keypad approval.</p>
+            <details><summary>Commands and keys</summary>
+              <p>Use A through H for whole numbers. Each line is a command. Labels end in a colon. Lines beginning with # are comments.</p>
+              <pre>set A 10       Store a number
+add A -1       Add or subtract
+jump loop      Go to loop:
+if A > 3 next  Branch with =, &lt; or >
+key M next     Branch on M, UP, DOWN or *
+home A         Starting frequency in 10 Hz
+tune A         Tune FM in 10 Hz
+rssi B         Read strength from 0 to 511
+sound 1        Speaker on (0 for off)
+clear          Clear the screen
+text 2 4 Hello Draw a label at x, y
+number 2 18 A  Display a variable
+bar 2 40 B     Scale 0–511 across the screen
+show 100       Show screen and wait 100 ms</pre>
+              <p>Use show to read a new key. EXIT always closes the app. A preview uses a simulated signal and never changes the radio.</p>
+            </details>
+          </div>
+          </div>
+          <div id="rust" hidden>
+            <div><h3>Write a native app</h3>
+            <p>Write native Rust for the keypad, display, receiver and audio sampler. Open the AIS and SSTV projects to see how to decode samples and draw live results.</p>
+            <a class="action" href="/apps/clearwave-sdk.zip" download>Download SDK and examples ↓</a>
+            </div><div><h3>Receiver projects</h3>
+            <p>For a weather sensor or tire pressure monitor, start with the signal meter, then write a decoder for the sensor’s modulation and packet format. A signal peak alone cannot identify a device.</p>
+            <p>APRS reception and broadcast FM are built into ClearWave. The app SDK supports receiving. It has no transmit or group messaging interface.</p>
+            <p class="note">Native apps run with full hardware access. Review the code and build locally. <a href="/docs.html#doc-apps">Read the guide</a></p>
+          </div>
+          </div>
+        </section>
+        <section id="firmware" hidden>
+          <h2>Firmware</h2>
+          <p>Experimental firmware for the Quansheng UV-K5(8) V3. Real-world reception and transmission on this build remain unverified.</p>
+          <div id="release" class="release" hidden>
+            <p class="eyebrow">Experimental beta</p>
+            <p class="version">ClearWave <span id="release-version"></span> · <span id="release-build"></span></p>
+            <details><summary>Receive image details</summary><span id="release-size"></span> bytes · SHA-256 <code id="release-sha"></code></details>
+            <a class="action" id="release-install">Install or update →</a>
+            <p class="note">Start here if you have other firmware. A compatible backup from this exact radio is required. If the installer cannot read your firmware and you have no verified backup, stop here.</p>
+          </div>
+          <p id="unavailable" class="note">No reviewed update is available in this build. The installer stays offline until the image passes review.</p>
+          <details><summary>Check a local image</summary>
+          <p>Read the file size and SHA-256 on this computer. A matching size alone cannot establish compatibility.</p>
+          <label for="image">Firmware file</label><input type="file" id="image" accept=".bin">
+          <output id="digest" role="status"></output></details>
+        </section>
+      </div>
+    </div>
+    <!-- community -->
+  </main>
+</body>
+</html>

@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Assemble the public site from three clean source trees and a release."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import shutil
+import struct
+import subprocess
+import zlib
+
+SITE = Path(__file__).resolve().parent
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def verify_release(path, pinned):
+    raw = (path / "release.json").read_bytes()
+    require(raw == pinned.read_bytes(), "Release metadata differs from the reviewed tag")
+    info = json.loads(raw)
+    for entry, suffix in [(info, ""), (info["transmit"], "-tx")]:
+        name = f"clearwave-native{suffix}.bin"
+        image = (path / name).read_bytes()
+        n = len(image)
+        pages = (n + 255) // 256
+        require(192 <= n <= 0x1d800 and n == entry["size"] and entry["file"] == name, name)
+        require(hashlib.sha256(image).hexdigest() == entry["sha256"], name + " digest mismatch")
+        stack, reset = struct.unpack_from("<II", image)
+        require(stack == 0x20004000 and reset & 1 and 0x8002800 < reset < 0x8002800+n, name + " vectors")
+        require(entry["pages"] == pages and entry["padding"] == 256 * pages - n
+                and entry["last_address"] == f"0x{0x80027ff + 256*pages:08X}", name + " geometry")
+    return info
+
+
+def verify_apps(folder):
+    catalog = json.loads((folder / "catalog.json").read_text())["apps"]
+    runtime = json.loads((folder / "runtime.json").read_text())
+    names, files = set(), set()
+    for app in [*catalog, dict(runtime, file="script.cwa")]:
+        file = app["file"]
+        require(re.fullmatch(r"[a-z0-9-]+\.cwa", file) and file not in files, file)
+        files.add(file)
+        data = (folder / file).read_bytes()
+        require(hashlib.sha256(data).hexdigest() == app["sha256"], file + " digest")
+        magic, version, level, size, crc, assets, flags, asset_crc, entry, base = struct.unpack_from("<4sHHIIHHIII", data)
+        require((magic, version, level, flags, base) == (b"CWA1", 1, 1, 0, 0x20000000), file + " ABI")
+        require(0 <= entry < size <= 4092 and entry % 2 == 0 and assets <= 4000
+                and len(data) == 64 + size + assets, file + " bounds")
+        require(zlib.crc32(data[:60]) == int.from_bytes(data[60:64], "little")
+                and zlib.crc32(data[64:64+assets]) == asset_crc and zlib.crc32(data[64+assets:]) == crc,
+                file + " CRC")
+        name = data[32:48].rstrip(b"\0").decode("ascii")
+        require(name and name.casefold() not in names, file + " duplicate title")
+        names.add(name.casefold())
+        if file != "script.cwa":
+            require(file == app["id"]+".cwa" and name == app["name"] and len(data) == app["size"]
+                    and data[48:56].rstrip(b"\0").decode() == app["version"], file + " metadata")
+        else:
+            require(assets == 0, "Script runtime must have empty assets")
+    require(files == {f.name for f in folder.glob("*.cwa")}, "Unexpected or stale packages")
+    return catalog
+
+
+def revision(root, local):
+    args = ["write-tree"] if local else ["rev-parse", "HEAD"]
+    return subprocess.check_output(["git", "-C", root, *args], text=True).strip()
+
+
+def pages(output, owner, base, sources):
+    require(re.fullmatch(r"[a-zA-Z0-9-]+", owner), "Invalid GitHub owner")
+    require(re.fullmatch(r"(/[a-zA-Z0-9_.-]+)?", base), "Invalid Pages path")
+    repo = f"https://github.com/{owner}/clearwave-"
+    origin = f"https://{owner}.github.io{base}/"
+    routes = {"index.html": "", "docs.html": "docs.html", "lab/index.html": "lab/"}
+    links = "".join(f"<url><loc>{origin}{route}</loc></url>\n" for route in routes.values())
+    (output / "sitemap.xml").write_text(
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + links + "</urlset>\n")
+    (output / "llms.txt").write_text(f"""# ClearWave
+
+> Independent open-source Rust firmware for the Quansheng UV-K5(8) V3 with PY32F071.
+> Experimental software. Hardware reception and transmission remain unverified.
+
+- [Interactive simulator]({origin})
+- [Compatibility and backups]({origin}docs.html#doc-lab)
+- [App SDK and limits]({origin}docs.html#doc-apps)
+- [Radio Lab]({origin}lab/)
+- [Firmware releases]({repo}firmware/releases)
+- [Apps]({repo}apps)
+- [Website]({repo}site)
+- [Deployed revisions]({origin}sources.json)
+""")
+    for path in output.rglob("*"):
+        if path.suffix not in (".html", ".mjs"):
+            continue
+        text = path.read_text()
+        if path.name == "index.html" and path.parent.name == "lab":
+            text = text.replace("<!-- community -->", f'''<div class="community">
+              <strong>Contribute to ClearWave</strong>
+              <a href="{repo}apps/blob/main/CONTRIBUTING.md">Submit an app ↗</a>
+              <a href="{repo}firmware/releases">Firmware releases ↗</a>
+              <a href="{repo}site">Site source ↗</a></div>''')
+        key = path.relative_to(output).as_posix()
+        if key in routes and "</head>" in text:
+            canonical = origin + routes[key]
+            title = re.search(r"<title>(.*?)</title>", text)[1]
+            desc = re.search(r'<meta name="description" content="([^"]+)"', text)[1]
+            meta = f"""<link rel="canonical" href="{canonical}">
+  <meta property="og:url" content="{canonical}">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{title}">
+  <meta property="og:description" content="{desc}">
+  <meta property="og:image" content="{origin}screens/radio.png">
+  <meta name="twitter:card" content="summary_large_image">"""
+            if key == "index.html":
+                schema = {"@context": "https://schema.org", "@type": "SoftwareSourceCode",
+                          "name": "ClearWave", "url": origin, "codeRepository": repo+"firmware",
+                          "license": "https://www.apache.org/licenses/LICENSE-2.0",
+                          "programmingLanguage": "Rust", "version": sources["version"], "description": desc}
+                meta += '<script type="application/ld+json">' + json.dumps(schema) + "</script>"
+            text = text.replace("noindex, nofollow", "index, follow").replace("</head>", meta+"\n</head>")
+        # The site is authored at / and Pages may serve it under /repo/.
+        # Restrict rewriting to URL sites. In particular, keep the bootloader
+        # protocol's slash delimiter intact.
+        pattern = r'((?:href=|src=|from |fetch\(|\.href = )")/(?=[a-zA-Z]|")'
+        text = re.sub(pattern, lambda m: m[1] + base + "/", text)
+        text = text.replace(f'href="{base}/lab"', f'href="{base}/lab/"').replace(f'href="{base}/lab#', f'href="{base}/lab/#')
+        path.write_text(text)
+    (output / "sources.json").write_text(json.dumps(sources, indent=2) + "\n")
+    (output / ".nojekyll").touch()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for arg in ("firmware", "apps", "release", "work"):
+        parser.add_argument(arg, type=Path)
+    parser.add_argument("--owner", required=True)
+    parser.add_argument("--base", default="")
+    parser.add_argument("--local", action="store_true", help="Use staged tree IDs for unpublished snapshots")
+    parser.add_argument("--test", action="store_true")
+    args = parser.parse_args()
+    fw, apps, release, work = (p.resolve() for p in (args.firmware, args.apps, args.release, args.work))
+    manifest = Path("simulator/web/firmware/release.json")
+    info = verify_release(release, fw / manifest)
+    api = Path("firmware/core/src/app.rs")
+    require((fw / api).read_bytes() == (apps / api).read_bytes(), "SDK and released API differ")
+    sources = {"version": info["version"], "firmware": revision(fw,args.local), "apps": revision(apps,args.local), "site": revision(SITE,args.local)}
+    work.mkdir(parents=True, exist_ok=False)
+    for root, folders in [(fw, ["firmware", "docs", ".cargo", "simulator/src"]),
+                          (apps, ["radio-apps"]), (SITE, ["simulator/web", "tools"])]:
+        for folder in folders:
+            shutil.copytree(root / folder, work / folder, ignore=shutil.ignore_patterns("target", "__pycache__", ".git"))
+    for name in ("Cargo.lock", "Cargo.toml", "rust-toolchain.toml", "simulator/Cargo.toml",
+                 "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"):
+        shutil.copy2(fw / name, work / name)
+    for name in ("native-image.test.mjs", "browser.test.mjs", "studio.test.mjs"):
+        shutil.copy2(SITE / "simulator" / name, work / "simulator" / name)
+    for name in ("build_apps.sh", "pack_app.py", "app_catalog.py", "sdk_archive.py"):
+        shutil.copy2(apps / "tools" / name, work / "tools" / name)
+    (work / "target").mkdir()
+    (work / manifest).parent.mkdir(exist_ok=True)
+    shutil.copy2(release / "release.json", work / manifest)
+    for image in (info, info["transmit"]):
+        shutil.copy2(release / image["file"], work / "target" / image["file"])
+    subprocess.run(["bash", "tools/build_apps.sh"], cwd=work, check=True)
+    folder = work / "simulator/web/apps"
+    catalog = verify_apps(folder)
+    for app in catalog:
+        app["source"] = f'https://github.com/{args.owner}/clearwave-apps/tree/{sources["apps"]}/radio-apps/{app["id"]}'
+    (folder / "catalog.json").write_text(json.dumps({"apps": catalog}, indent=2) + "\n")
+    subprocess.run(["bash", "tools/build_simulator.sh"], cwd=work, check=True)
+    out = work / "target/clearwave-simulator"
+    shutil.copytree(work / "simulator/web/screens", out / "screens")
+    verify_release(out / "firmware", fw / manifest)
+    verify_apps(out / "apps")
+    if args.test:
+        subprocess.run(["node", "simulator/studio.test.mjs"], cwd=work, check=True)
+        subprocess.run(["node", "simulator/browser.test.mjs", "--public"], cwd=work, check=True)
+    pages(out, args.owner, args.base, sources)
+    print(out)
+
+
+if __name__ == "__main__":
+    main()

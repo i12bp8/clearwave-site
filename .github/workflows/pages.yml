@@ -1,0 +1,75 @@
+name: Build and publish Radio Lab
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+env:
+  RUSTUP_TOOLCHAIN: 1.92.0
+permissions:
+  contents: read
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest -v test_build
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+        run: python3 latest.py "$OWNER" release >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/clearwave-firmware
+          ref: refs/tags/${{ steps.release.outputs.tag }}
+          path: firmware-source
+          persist-credentials: false
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/clearwave-apps
+          ref: refs/heads/main
+          path: apps-source
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+      - name: Install build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y binutils-arm-none-eabi
+          rustup toolchain install 1.92.0 --profile minimal --target thumbv6m-none-eabi,wasm32-unknown-unknown
+      - name: Check release, build apps and test in Chrome
+        env:
+          OWNER: ${{ github.repository_owner }}
+          BASE: ${{ vars.PAGES_BASE || format('/{0}', github.event.repository.name) }}
+          CHROMIUM: google-chrome
+        run: |
+          if [ "$BASE" = / ]; then BASE=""; fi
+          python3 build.py firmware-source apps-source release work --test --owner "$OWNER" --base "$BASE"
+      - uses: actions/upload-pages-artifact@v5.0.0
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          path: work/target/clearwave-simulator
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v5.0.1
