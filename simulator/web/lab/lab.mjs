@@ -66,17 +66,21 @@ let paintFrame = 0, lastTile = 0, lastPaint = 0, screenPackets = 0;
 // back otherwise. Older firmware does not answer and stays at 38400; the radio
 // itself returns to 38400 after three seconds without a valid frame.
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+// Settles once the line speed is agreed; installs and erases wait for it.
+let linkReady = Promise.resolve();
 async function fasterLink(session) {
   if (!session?.setBaud) return;
   for (const [code, baud, label] of [[2, 230400, "230k"], [1, 115200, "115k"]]) {
     const agreed = await exchange(encode(0x7c17, Uint8Array.of(code)), 0x7c98, 1200);
     if (cable !== session || agreed?.[0] !== code) return;
     try { await session.setBaud(baud); } catch { return; }
-    const before = screenPackets;
-    await send(Uint8Array.of(0x55, 0xaa, 5, 0));
-    for (let i = 0; i < 15 && screenPackets === before && cable === session; i++) await sleep(100);
+    // Keep the faster line only if requests and replies both get through.
+    let replies = 0;
+    for (let i = 0; i < 3 && cable === session; i++) {
+      if (await exchange(encode(0x7c13, Uint8Array.of(0)), 0x7c94, 1000)) replies++;
+    }
     if (cable !== session) return;
-    if (screenPackets > before) {
+    if (replies === 3) {
       $("source").textContent = `Radio · Live · ${label}`;
       return;
     }
@@ -262,7 +266,7 @@ async function connect(port = null) {
         $("source").textContent = "Radio · Live";
         tell("Live screen. Use the keypad under Remote, or install apps.");
         draw();
-        fasterLink(cable).finally(() => readInventory());
+        linkReady = fasterLink(cable).finally(() => readInventory());
       } else schedulePaint();
     }, () => disconnect("Radio disconnected. Check the cable before reconnecting."));
     const keepAlive = () => send(Uint8Array.of(0x55,0xaa,5,0));
@@ -308,7 +312,7 @@ const APP_STATUS = {
   2: "The radio could not read this app. It may need a newer ClearWave.",
   4: "Install cancelled on the radio.",
   5: "No free app slot. Update an existing title or use a radio with space.",
-  6: "Transfer stopped. Check the app on the radio before another install.",
+  6: "Transfer stopped, and nothing was installed. The radio gives up on its own after five seconds; then try again.",
   8: "The app did not verify on the radio and was not added.",
 };
 function canInstall(name) {
@@ -375,6 +379,7 @@ const REMOVE_STATUS = {
 let removal = null;
 async function removeApp(entry) {
   if (!cable || !viewer?.ready || installing) return;
+  await linkReady;
   if (!confirm(`Delete ${entry.name || "this app"} from the radio? This erases the app and its settings and cannot be undone.`)) return;
   const session = cable;
   const progress = $("app-progress");
@@ -415,6 +420,7 @@ async function removeApp(entry) {
 let leftoverNote = "";
 async function freeSlots(fusion, other) {
   if (!cable || !viewer?.ready || installing) return;
+  await linkReady;
   const session = cable;
   const say = text => { leftoverNote = text; $("leftover-status").hidden = false; $("leftover-status").textContent = text; };
   installing = true;
@@ -651,6 +657,7 @@ function confirmInstall(name) {
 async function installApp(app, built = null) {
   if (!cable || !viewer?.ready || installing || !canInstall(app.name)) return;
   if (!(await confirmInstall(app.name))) return;
+  await linkReady;
   if (!cable || !viewer?.ready || installing) return;
   const session = cable;
   const progress = built ? $("result") : $("app-progress");
@@ -684,14 +691,23 @@ async function installApp(app, built = null) {
       new DataView(payload.buffer).setUint16(0, offset, true);
       payload[2] = chunk.length;
       payload.set(chunk, 4);
-      const ack = await exchange(encode(0x7c11, payload), 0x7c92, 4000);
-      if (ack?.length !== 3 || ack[0] !== 3 || (ack[1] | ack[2] << 8) !== offset + chunk.length) return say(APP_STATUS[6]);
+      // A lost acknowledgement is answered by sending the same block again:
+      // the radio accepts a block it already has without writing it twice.
+      let ack = null;
+      for (let attempt = 0; attempt < 3 && !ack && session === cable; attempt++) {
+        const reply = await exchange(encode(0x7c11, payload), 0x7c92, 2500);
+        if (reply?.length === 3 && reply[0] === 3 && (reply[1] | reply[2] << 8) === offset + chunk.length) ack = reply;
+        else if (reply) break;
+      }
+      if (!ack) return say(APP_STATUS[6]);
       say(`Installing ${app.name}… ${Math.round((offset + chunk.length) * 100 / stream.length)} %`);
     }
     if (session !== cable) return say("Radio disconnected. Check the app on the radio.");
     const done = await exchange(encode(0x7c12), 0x7c93, 8000);
-    if (!done || done[0] !== 7) return say(APP_STATUS[done?.[0]] ?? APP_STATUS[8]);
     if (session === cable) await readInventory();
+    // A lost final reply: the radio's own list says whether it arrived.
+    if (!done && !inventory?.names.includes(app.name)) return say(APP_STATUS[8]);
+    if (done && done[0] !== 7) return say(APP_STATUS[done[0]] ?? APP_STATUS[8]);
     say(`${app.name} installed. Find it on the radio under M 5, then ✱ to Installed.`);
   } catch {
     say("Install stopped. Check the radio for the result.");
