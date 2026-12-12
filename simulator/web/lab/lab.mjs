@@ -393,12 +393,13 @@ async function removeApp(entry) {
   installing = true;
   remoteState();
   catalog();
+  const link = listen();
   try {
-    const offered = await exchange(encode(0x7c14, Uint8Array.of(entry.slot, ...entry.raw)), 0x7c95, 3000);
+    const offered = await link.ask(encode(0x7c14, Uint8Array.of(entry.slot, ...entry.raw)), 0x7c95, 3000);
     if (!offered) return say("The radio did not answer. This needs ClearWave 0.1.0-beta.3 or newer.");
     if (offered[0] !== 0) return say(REMOVE_STATUS[offered[0]] ?? "The radio refused the removal.");
     say(`Deleting ${entry.name}…`);
-    const answer = await exchange(null, 0x7c97, 20000);
+    const answer = await link.next(0x7c97, 20000);
     if (!answer) return say("No answer from the radio. Check the app list on the radio.");
     if (answer[0] !== 9) return say(REMOVE_STATUS[answer[0]] ?? "The radio did not remove the app.");
     if (session === cable) await readInventory();
@@ -407,6 +408,7 @@ async function removeApp(entry) {
   } catch {
     say("Removal stopped. Check the radio for the result.");
   } finally {
+    link?.stop();
     installing = false;
     remoteState();
     catalog();
@@ -426,13 +428,14 @@ async function freeSlots(fusion, other) {
   installing = true;
   remoteState();
   catalog();
+  const link = listen();
   try {
     say("Asking the radio…");
-    const offered = await exchange(encode(0x7c18, Uint8Array.of(fusion, other)), 0x7c95, 3000);
+    const offered = await link.ask(encode(0x7c18, Uint8Array.of(fusion, other)), 0x7c95, 3000);
     if (!offered) return say("The radio did not answer. This needs ClearWave 0.1.0-beta.5 or newer.");
     if (offered[0] !== 0) return say(REMOVE_STATUS[offered[0]] ?? "The radio refused.");
     say(`Freeing ${fusion + other} slots… Keep the cable connected.`);
-    const answer = await exchange(null, 0x7c97, 120000);
+    const answer = await link.next(0x7c97, 120000);
     if (!answer) return say("No answer from the radio. Check the app list on the radio.");
     if (session === cable) await readInventory();
     if (answer[0] === 9) return say(`${answer[1]} slot${answer[1] === 1 ? "" : "s"} freed. You can now install apps into them.`);
@@ -440,6 +443,7 @@ async function freeSlots(fusion, other) {
   } catch {
     say("Stopped. Check the radio for the result.");
   } finally {
+    link?.stop();
     installing = false;
     remoteState();
     catalog();
@@ -621,6 +625,37 @@ async function catalog() {
 }
 
 /** Send one request and wait for its reply type. */
+// Collects every reply from the moment it is created. The radio may answer
+// twice in a row (accepted, then ready or done); listening once means the
+// second reply cannot slip past between two separate waits.
+function listen() {
+  const decoder = new Decoder();
+  const queue = [];
+  let wake = null, closed = false;
+  const stop = cable.subscribe(chunk => {
+    decoder.push(chunk);
+    queue.push(...decoder.take());
+    wake?.();
+  }, () => { closed = true; wake?.(); });
+  return {
+    async ask(bytes, reply, timeout) {
+      try { await cable.write(bytes); } catch { return null; }
+      return this.next(reply, timeout);
+    },
+    async next(reply, timeout) {
+      const end = Date.now() + timeout;
+      for (;;) {
+        const at = queue.findIndex(m => m.type === reply);
+        if (at >= 0) return queue.splice(at, 1)[0].data;
+        if (closed || Date.now() >= end) return null;
+        await new Promise(resolve => { wake = resolve; setTimeout(resolve, Math.min(250, Math.max(0, end - Date.now()))); });
+        wake = null;
+      }
+    },
+    stop,
+  };
+}
+
 function exchange(bytes, reply, timeout) {
   return new Promise(resolve => {
     const decoder = new Decoder();
@@ -662,6 +697,7 @@ async function installApp(app, built = null) {
   const session = cable;
   const progress = built ? $("result") : $("app-progress");
   const say = text => { progress.hidden = false; progress.textContent = text; };
+  let link = null;
   installing = true;
   remoteState();
   catalog();
@@ -676,12 +712,13 @@ async function installApp(app, built = null) {
     if (session !== cable) return say("Radio disconnected. Nothing was sent.");
     if (!validPackage(data,app.name)) return say("Invalid package or size limit exceeded. Nothing was sent.");
     const header = data.subarray(0, 64), stream = data.subarray(64);
-    const offered = await exchange(encode(0x7c10, header), 0x7c90, 3000);
+    link = listen();
+    const offered = await link.ask(encode(0x7c10, header), 0x7c90, 3000);
     if (!offered) return say("The radio did not answer. Check it is on and running ClearWave.");
     if (offered[0] !== 0) return say(APP_STATUS[offered[0]] ?? "The radio refused the app.");
     say(`Installing ${app.name}…`);
     if (session !== cable) return say("Radio disconnected. Nothing was installed.");
-    const approved = await exchange(null, 0x7c91, 10000);
+    const approved = await link.next(0x7c91, 10000);
     if (!approved) return say("No answer from the radio. Nothing was installed.");
     if (approved[0] !== 3) return say(APP_STATUS[approved[0]] ?? "The radio did not install the app.");
     for (let offset = 0; offset < stream.length; offset += 128) {
@@ -712,6 +749,7 @@ async function installApp(app, built = null) {
   } catch {
     say("Install stopped. Check the radio for the result.");
   } finally {
+    link?.stop();
     installing = false;
     remoteState();
     catalog();

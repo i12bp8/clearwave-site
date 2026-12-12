@@ -532,29 +532,29 @@ try {
             const map = window.slots ?? [];
             const fusion = map.filter(s => s[0] === 2).length, other = map.filter(s => s[0] === 3).length;
             if (p[0] !== fusion || p[1] !== other) { stream.enqueue(encode(0x7c95, Uint8Array.of(10,0,0))); return; }
-            stream.enqueue(encode(0x7c95, Uint8Array.of(0,0,0)));
             window.slots = map.map(s => s[0] === 2 || s[0] === 3 ? [0, ""] : s);
             window.appLimit = (window.appLimit ?? 64) + fusion + other;
-            setTimeout(() => stream.enqueue(encode(0x7c97, Uint8Array.of(9,fusion + other,0))), 50);
+            // Accepted and done in one USB read, as a real adapter delivers them.
+            stream.enqueue(Uint8Array.from([...encode(0x7c95, Uint8Array.of(0,0,0)), ...encode(0x7c97, Uint8Array.of(9,fusion + other,0))]));
           } else if (type === 0x7c16) {
             // Remove every previous-firmware app, already approved on the keypad.
             const found = (window.slots ?? []).filter(s => s[0] === 2).length;
             if (p[0] !== found) { stream.enqueue(encode(0x7c95, Uint8Array.of(10,0,0))); return; }
-            stream.enqueue(encode(0x7c95, Uint8Array.of(0,0,0)));
             window.slots = window.slots.map(s => s[0] === 2 ? [0, ""] : s);
             window.appLimit = (window.appLimit ?? 64) + found;
-            setTimeout(() => stream.enqueue(encode(0x7c97, Uint8Array.of(9,found,0))), 50);
+            // Accepted and done in one USB read, as a real adapter delivers them.
+            stream.enqueue(Uint8Array.from([...encode(0x7c95, Uint8Array.of(0,0,0)), ...encode(0x7c97, Uint8Array.of(9,found,0))]));
           } else if (type === 0x7c14) {
             // A removal, already approved on the keypad.
             window.removed = [...p];
-            stream.enqueue(encode(0x7c95, Uint8Array.of(0,0,0)));
             window.slots[p[0]] = [0, ""];
             window.appLimit = (window.appLimit ?? 64) + 1;
-            setTimeout(() => stream.enqueue(encode(0x7c97, Uint8Array.of(9,0,0))), 50);
+            // Accepted and done in one USB read, as a real adapter delivers them.
+            stream.enqueue(Uint8Array.from([...encode(0x7c95, Uint8Array.of(0,0,0)), ...encode(0x7c97, Uint8Array.of(9,0,0))]));
           } else if (type === 0x7c10) {
             window.installed = [...p];
-            stream.enqueue(encode(0x7c90, Uint8Array.of(0,0,0)));
-            setTimeout(() => stream.enqueue(encode(0x7c91, Uint8Array.of(3,0,0))), 50);
+            // Accepted and ready in one USB read, as a real adapter delivers them.
+            stream.enqueue(Uint8Array.from([...encode(0x7c90, Uint8Array.of(0,0,0)), ...encode(0x7c91, Uint8Array.of(3,0,0))]));
           } else if (type === 0x7c11) {
             installed.push(...p.slice(4, 4 + p[2]));
             const next = p[0] + p[1] * 256 + p[2];
