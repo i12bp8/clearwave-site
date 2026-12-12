@@ -203,14 +203,29 @@ textarea,pre { width:100%; min-width:0; border:none; border-radius:12px; color:#
   #script .actions button { font-size:.82rem; padding:.6rem .65rem }
 }
 
-.keypad { display:grid; gap:.45rem; margin:.4rem 0 1.1rem; max-width:21rem }
-.keyrow { display:flex; gap:.45rem }
-.key { flex:1 1 0; min-height:2.6rem; border-radius:12px; border:1px solid var(--line); background:white; font-weight:600; font-size:1rem; cursor:pointer }
-.key.wide { flex:1.4 1 0; font-size:.85rem; letter-spacing:.02em }
-.key:active { transform:translateY(1px); background:#f2f2f2 }
+#remote .rk-pad { display:flex; flex-direction:column; gap:.6rem; margin:1rem 0 1.4rem; padding:1rem; border-radius:22px; background:#1f2323; box-shadow:inset 0 1px 0 #ffffff14, 0 10px 30px #0002 }
+#remote .rk-nav { display:grid; grid-template-columns:repeat(4,1fr); gap:.55rem }
+#remote .rk-digits { display:grid; grid-template-columns:repeat(3,1fr); gap:.55rem }
+#remote .rk-sides { display:grid; grid-template-columns:1fr 1fr; gap:.55rem }
+#remote .rk-key { min-height:3.3rem; padding:0; border:0; border-radius:14px; background:#353a3a; color:#f4f2ea; font:600 1.15rem/1 var(--mono, ui-monospace, monospace); box-shadow:inset 0 -3px 0 #0006, 0 1px 0 #ffffff12; cursor:pointer; transition:background .08s, transform .08s }
+#remote .rk-key:hover { background:#41474a }
+#remote .rk-key:active { transform:translateY(2px); box-shadow:inset 0 -1px 0 #0006 }
+#remote .rk-key:focus-visible { outline:2px solid #ff893f; outline-offset:2px }
+#remote .rk-accent { background:#ff893f; color:#1f2323 }
+#remote .rk-accent:hover { background:#ff9d5c }
+#remote .rk-nav .rk-key { font-size:.95rem; letter-spacing:.04em }
+#remote .rk-side { min-height:2.6rem; font-size:.85rem; background:#2b3030; color:#cfd3cf }
+#remote .rk-key.rk-pressed { background:#ff893f; color:#1f2323 }
+fieldset#controls:disabled .rk-pad { filter:grayscale(1); opacity:.5 }
 .leftover { border:1px solid #f0c48a; background:#fff7ec; border-radius:15px; padding:1rem 1.2rem; margin:0 0 1rem }
 .leftover p { margin:.4rem 0 .7rem; font-size:.92rem }
 .leftover .actions { display:flex; gap:.6rem; align-items:center }
 .leftover .minor { background:transparent; border:0; text-decoration:underline; color:var(--muted); cursor:pointer }
 #titles .protected { flex:1 1 100%; padding:.5rem .25rem; font-size:.85rem; color:var(--muted) }
 #titles .protected pre { font-size:.75rem; overflow-x:auto; background:#fff; border:1px solid var(--line); padding:.6rem; border-radius:10px }
+dialog.confirm { border:0; border-radius:18px; padding:1.4rem 1.5rem; max-width:26rem; box-shadow:0 20px 60px #0003 }
+dialog.confirm::backdrop { background:#1f232366 }
+dialog.confirm p { font-size:.92rem; color:var(--muted); margin:.6rem 0 .9rem }
+dialog.confirm .actions { display:flex; justify-content:flex-end; gap:.6rem; margin-top:1rem }
+dialog.confirm .minor { background:transparent; border:0; text-decoration:underline; color:var(--muted) }
+dialog.confirm .inline { display:flex; gap:.5rem; align-items:center; font-size:.88rem }

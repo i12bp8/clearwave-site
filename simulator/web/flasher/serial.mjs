@@ -16,6 +16,9 @@ export async function openSerial(authorizedPort = null) {
   let reader = null;
   let open = true;
   let queue = Promise.resolve();
+  // True while the port is closed and reopened at another speed: listeners
+  // stay subscribed and no disconnect is reported.
+  let reopening = false;
 
   const closeAll = () => {
     if (!open) return;
@@ -23,9 +26,9 @@ export async function openSerial(authorizedPort = null) {
     for (const { onClose } of listeners) onClose?.();
   };
 
-  (async () => {
+  const pump = async () => {
     try {
-      while (open && port.readable) {
+      while (open && !reopening && port.readable) {
         reader = port.readable.getReader();
         try {
           for (;;) {
@@ -40,8 +43,9 @@ export async function openSerial(authorizedPort = null) {
     } catch {
       // A read error means the cable or port went away.
     }
-    closeAll();
-  })();
+    if (!reopening) closeAll();
+  };
+  let pumping = pump();
 
   const onDisconnect = (event) => { if (event.target === port) closeAll(); };
   navigator.serial.addEventListener("disconnect", onDisconnect);
@@ -63,6 +67,23 @@ export async function openSerial(authorizedPort = null) {
       });
       queue = run.catch(() => {});
       return run;
+    },
+    // Reopen at another line speed after the radio agreed to it.
+    async setBaud(baudRate) {
+      reopening = true;
+      try {
+        await queue;
+        try { await reader?.cancel(); } catch { /* already stopped */ }
+        await pumping;
+        await port.close();
+        await port.open({ baudRate, dataBits: 8, stopBits: 1, parity: "none", flowControl: "none" });
+      } catch (error) {
+        reopening = false;
+        closeAll();
+        throw error;
+      }
+      reopening = false;
+      pumping = pump();
     },
     async close() {
       open = false;

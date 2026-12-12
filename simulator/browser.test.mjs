@@ -453,8 +453,8 @@ try {
   // Without a radio, Remote says so and its controls stay off: no simulator stands in.
   assert.equal(await evaluate('document.querySelector("#welcome").hidden'), false);
   assert.equal(await evaluate('document.querySelector("#controls").disabled'), true);
-  await evaluate('document.querySelector("#frequency").value="145.650"; document.querySelector("#tuner").requestSubmit()');
-  assert.match(await evaluate('document.querySelector("#status").textContent'), /Connect a radio/);
+  assert.equal(await evaluate('document.querySelectorAll("#keypad .rk-key").length'), 18);
+  assert.equal(await evaluate('document.querySelector("#tuner")'), null);
   // A radio that never answers, and one in update mode: clear advice, then Firmware.
   const {encode: frame, MSG: types} = await import("./web/flasher/protocol.mjs");
   const notice = [...frame(types.BOOTLOADER_NOTICE, new Uint8Array(20))];
@@ -527,6 +527,15 @@ try {
             stream.enqueue(encode(0x7c96, Uint8Array.from(out)));
           } else if (type === 0x7c01 && p[0] === 6) {
             window.remote = [...p.slice(0, 2)];
+          } else if (type === 0x7c18) {
+            // Free every slot that is not a ClearWave app, already confirmed in Lab.
+            const map = window.slots ?? [];
+            const fusion = map.filter(s => s[0] === 2).length, other = map.filter(s => s[0] === 3).length;
+            if (p[0] !== fusion || p[1] !== other) { stream.enqueue(encode(0x7c95, Uint8Array.of(10,0,0))); return; }
+            stream.enqueue(encode(0x7c95, Uint8Array.of(0,0,0)));
+            window.slots = map.map(s => s[0] === 2 || s[0] === 3 ? [0, ""] : s);
+            window.appLimit = (window.appLimit ?? 64) + fusion + other;
+            setTimeout(() => stream.enqueue(encode(0x7c97, Uint8Array.of(9,fusion + other,0))), 50);
           } else if (type === 0x7c16) {
             // Remove every previous-firmware app, already approved on the keypad.
             const found = (window.slots ?? []).filter(s => s[0] === 2).length;
@@ -603,6 +612,11 @@ try {
   const catalog = JSON.parse(await readFile("simulator/web/apps/catalog.json","utf8")).apps;
   for (const [index, app] of catalog.entries()) {
     await evaluate(`document.querySelectorAll("#catalog button")[${index}].click()`);
+    if (index === 0) {
+      // Lab asks before installing; "Don't ask again" skips the question afterwards.
+      await retry(() => evaluate('document.querySelector("#install-confirm").open'));
+      await evaluate('document.querySelector("#install-dont-ask").checked = true; document.querySelector("#install-confirm-ok").click()');
+    } else assert.equal(await evaluate('document.querySelector("#install-confirm").open'), false);
     await retry(() => evaluate(`document.querySelector("#app-progress").textContent.startsWith(${JSON.stringify(app.name + " installed")})`));
     const cwa = await readFile("simulator/web/apps/"+app.file);
     assert.deepEqual(await evaluate("installed"), [...cwa]);
@@ -621,8 +635,9 @@ try {
     document.querySelector("#connect").click()`);
   await retry(() => evaluate('document.querySelector("#slots").textContent === "No free app space"'));
   await retry(() => evaluate('document.querySelector("#inventory-summary").textContent === "On this radio: 0 ClearWave, 2 from previous firmware, 62 unrecognized, 0 unreadable, 0 free"'));
-  assert.match(await evaluate('document.querySelector("#leftover-text").textContent'), /We found 2 apps left by the firmware/);
+  assert.match(await evaluate('document.querySelector("#leftover-text").textContent'), /^2 apps from the firmware this radio ran before and 62 slots of data ClearWave does not recognize take up app space/);
   assert.equal(await evaluate('document.querySelector("#leftover").hidden'), false);
+  assert.equal(await evaluate('document.querySelector("#leftover-copy").hidden'), false);
   assert.match(await evaluate('document.querySelector("#titles .protected pre").textContent'), /slot  3  00 00/);
   assert.match(await evaluate('document.querySelector("#slots-note").textContent'), /previous firmware/);
   assert.deepEqual(await evaluate('[...document.querySelectorAll("#titles .entry")].map(e => e.textContent)'),
@@ -637,11 +652,11 @@ try {
   await retry(() => evaluate('document.querySelector("#slots").textContent === "0 of 1 installed"'));
   assert.equal(await evaluate('document.querySelectorAll("#titles .entry").length'), 1);
   assert.equal(await evaluate('document.querySelector("#catalog button").textContent'), "Install");
-  // Delete the remaining leftover app with the dialog.
-  assert.equal(await evaluate('document.querySelector("#leftover-delete").textContent'), "Delete all 1");
+  // Free everything else with the dialog: one app and 62 unrecognized slots.
+  assert.equal(await evaluate('document.querySelector("#leftover-delete").textContent'), "Free 63 slots");
   await evaluate('document.querySelector("#leftover-delete").click()');
-  await retry(() => evaluate('document.querySelector("#leftover-status").textContent === "1 app deleted. The space is free for ClearWave apps."'));
-  await retry(() => evaluate('document.querySelector("#slots").textContent === "0 of 2 installed"'));
+  await retry(() => evaluate('document.querySelector("#leftover-status").textContent === "63 slots freed. You can now install apps into them."'));
+  await retry(() => evaluate('document.querySelector("#slots").textContent === "0 of 64 installed"'));
   assert.equal(await evaluate('document.querySelectorAll("#titles .entry").length'), 0);
   await evaluate('document.querySelector("#connect").click()');
   await retry(() => evaluate('!document.body.classList.contains("live") && !document.querySelector("#connect").disabled'));
