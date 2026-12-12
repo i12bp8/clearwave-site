@@ -172,6 +172,7 @@ textarea,pre { width:100%; min-width:0; border:none; border-radius:12px; color:#
 .budget>div+div { border-left:1px solid var(--line) }
 .budget small { display:block; color:var(--muted) }
 #titles { display:flex; gap:1.5rem; flex-wrap:wrap; padding:0; list-style:none }
+#titles .entry { flex:1 1 100%; padding:.5rem .25rem }
 #rust>div { background:#fff; border:1px solid var(--line); border-radius:15px; padding:1.5rem; height:100% }
 #rust h3 { margin-top:0 }
 #apps>p { font-size:.92rem; margin:1.25rem 0 }

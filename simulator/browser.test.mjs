@@ -504,6 +504,22 @@ try {
 
           if (type === 0x7c13) {
             stream.enqueue(encode(0x7c94,Uint8Array.of(loaded.length,window.appLimit ?? 64,p[0],Math.min(7,loaded.length-p[0]),...loaded.slice(p[0],p[0]+7).flat())));
+          } else if (type === 0x7c15) {
+            // The slot map: window.slots holds [kind, name] pairs; blank by default.
+            const map = window.slots ?? [];
+            const n = Math.min(7, 64 - p[0]), out = [p[0], n];
+            for (let s = p[0]; s < p[0] + n; s++) {
+              const [kind, name] = map[s] ?? [0, ""];
+              out.push(kind, ...[...name.padEnd(16, "\0")].map(c => c.charCodeAt(0)));
+            }
+            stream.enqueue(encode(0x7c96, Uint8Array.from(out)));
+          } else if (type === 0x7c14) {
+            // A removal, already approved on the keypad.
+            window.removed = [...p];
+            stream.enqueue(encode(0x7c95, Uint8Array.of(0,0,0)));
+            window.slots[p[0]] = [0, ""];
+            window.appLimit = (window.appLimit ?? 64) + 1;
+            setTimeout(() => stream.enqueue(encode(0x7c97, Uint8Array.of(9,0,0))), 50);
           } else if (type === 0x7c10) {
             window.installed = [...p];
             stream.enqueue(encode(0x7c90, Uint8Array.of(0,0,0)));
@@ -572,11 +588,24 @@ try {
   assert.equal(await evaluate('sessionStorage.getItem("clearwave.lab.cable")'), null);
   // A radio whose app area holds only another firmware's data reports no usable slots.
   await evaluate(fakeRadio);
-  await evaluate('window.appLimit = 0; document.querySelector("#connect").click()');
+  await evaluate(`window.appLimit = 0;
+    window.slots = Array.from({length: 64}, (_, i) => i === 0 ? [2, "Fox Hunt"] : i === 1 ? [2, "Snake"] : [3, ""]);
+    document.querySelector("#connect").click()`);
   await retry(() => evaluate('document.querySelector("#slots").textContent === "No free app space"'));
-  assert.match(await evaluate('document.querySelector("#slots-note").textContent'), /another firmware/);
+  await retry(() => evaluate('document.querySelector("#inventory-summary").textContent === "On this radio: 0 ClearWave, 2 from previous firmware, 62 protected, 0 free"'));
+  assert.match(await evaluate('document.querySelector("#slots-note").textContent'), /previous firmware/);
+  assert.deepEqual(await evaluate('[...document.querySelectorAll("#titles .entry")].map(e => e.textContent)'),
+    ["Fox HuntPrevious firmware · slot 1Remove", "SnakePrevious firmware · slot 2Remove"]);
   assert.deepEqual(await evaluate('[...document.querySelectorAll("#catalog button")].map(b => [b.textContent, b.disabled])'),
     catalog.map(() => ["No space", true]));
+  // Remove a Fusion app: slot and name go to the radio, which asks the owner.
+  await evaluate('document.querySelector("#titles .entry button").click()');
+  await retry(() => evaluate('document.querySelector("#app-progress").textContent === "Fox Hunt removed. Its slot is free for a new app."'));
+  // Slot and title: 17 bytes, padded to an even length on the wire.
+  assert.deepEqual((await evaluate("removed")).slice(0, 17), [0, ...Buffer.from("Fox Hunt".padEnd(16, "\0"))]);
+  await retry(() => evaluate('document.querySelector("#slots").textContent === "0 of 1 installed"'));
+  assert.equal(await evaluate('document.querySelectorAll("#titles .entry").length'), 1);
+  assert.equal(await evaluate('document.querySelector("#catalog button").textContent'), "Install");
   await evaluate('document.querySelector("#connect").click()');
   await retry(() => evaluate('!document.body.classList.contains("live") && !document.querySelector("#connect").disabled'));
   await evaluate('location.href="/"');

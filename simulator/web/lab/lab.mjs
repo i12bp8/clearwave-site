@@ -12,7 +12,7 @@ const panels = [...document.querySelectorAll(".tools section")];
 const nav = [...document.querySelectorAll(".tabs a")];
 let wasm, cable, viewer, ping, deadline, writing = false;
 
-let running = false, frameTimer, key = 0, inventory;
+let running = false, frameTimer, key = 0, inventory, slotMap = null;
 const display = $("preview-lcd");
 function navigate() {
   stopScript();
@@ -97,6 +97,7 @@ async function disconnect(message, refresh = false) {
   $("source").textContent = "No radio";
   await port.close();
   inventory = null;
+  slotMap = null;
   catalog();
   remoteState();
   tell(message);
@@ -184,6 +185,7 @@ async function connect(port = null) {
     cable = await openSerial(port);
     viewer = new Viewer();
     inventory = null;
+  slotMap = null;
     $("source").textContent = "Connecting";
     $("connect").querySelector("span").textContent = "Disconnect";
     remoteState();
@@ -275,13 +277,100 @@ async function readInventory() {
       for (let i=0;i<n;i++) names.push(cString(data.subarray(4+i*16,20+i*16)));
     } while (names.length < total);
     inventory = {names, limit};
+    await readSlots(session);
   } catch {
     if (session !== cable) return;
     inventory = null;
+  slotMap = null;
     tell("Cannot read app storage. Reconnect or check Firmware before installing.");
   }
   remoteState();
   catalog();
+}
+
+// Kind and title of every slot (read-only). Older ClearWave builds do not
+// answer, and then nothing can be removed from the Lab.
+const KIND = { BLANK: 0, CLEARWAVE: 1, FUSION: 2, OTHER: 3, UNREADABLE: 4 };
+async function readSlots(session) {
+  const slots = [];
+  try {
+    while (slots.length < 64) {
+      const data = await exchange(encode(0x7c15,Uint8Array.of(slots.length)),0x7c96,2200);
+      if (cable !== session) return;
+      if (!data || data[0] !== slots.length || data[1] !== Math.min(7,64-slots.length) || data.length !== 2+data[1]*17) throw Error();
+      for (let i=0;i<data[1];i++) {
+        const at = 2+i*17, raw = data.slice(at+1,at+17);
+        if (data[at] > KIND.UNREADABLE) throw Error();
+        slots.push({ slot: slots.length, kind: data[at], raw, name: cString(raw) });
+      }
+    }
+    slotMap = slots;
+  } catch {
+    if (cable === session) slotMap = null;
+  }
+}
+
+const REMOVE_STATUS = {
+  1: "The radio is not ready. On the radio press M 5 12, then M, and try again.",
+  4: "Kept on the radio. Nothing was removed.",
+  6: "The radio could not erase that slot. Check the app list on the radio.",
+  10: "That app is no longer in this slot. Reconnect to refresh the list.",
+};
+async function removeApp(entry) {
+  if (!cable || !viewer?.ready || installing) return;
+  const session = cable;
+  const progress = $("app-progress");
+  const say = text => { progress.hidden = false; progress.textContent = text; };
+  installing = true;
+  remoteState();
+  catalog();
+  try {
+    const offered = await exchange(encode(0x7c14, Uint8Array.of(entry.slot, ...entry.raw)), 0x7c95, 3000);
+    if (!offered) return say("The radio did not answer. This needs a ClearWave build with app removal, linked with M 5 12 then M.");
+    if (offered[0] !== 0) return say(REMOVE_STATUS[offered[0]] ?? "The radio refused the removal.");
+    say(`Check the radio: press M to remove ${entry.name}, or EXIT to keep it.`);
+    const answer = await exchange(null, 0x7c97, 120000);
+    if (!answer) return say("No answer on the radio. Nothing was removed.");
+    if (answer[0] !== 9) return say(REMOVE_STATUS[answer[0]] ?? "The radio did not remove the app.");
+    if (session === cable) await readInventory();
+    say(`${entry.name} removed. Its slot is free for a new app.`);
+  } catch {
+    say("Removal stopped. Check the radio for the result.");
+  } finally {
+    installing = false;
+    remoteState();
+    catalog();
+  }
+}
+
+function slotRows() {
+  const removable = (slotMap ?? []).filter(s => s.kind === KIND.CLEARWAVE || s.kind === KIND.FUSION);
+  $("inventory").hidden = !removable.length && !inventory?.names.length;
+  const count = kind => (slotMap ?? []).filter(s => s.kind === kind).length;
+  $("inventory-summary").textContent = !slotMap ? "Installed on this radio"
+    : `On this radio: ${count(KIND.CLEARWAVE)} ClearWave, ${count(KIND.FUSION)} from previous firmware, ${count(KIND.OTHER) + count(KIND.UNREADABLE)} protected, ${count(KIND.BLANK)} free`;
+  if (!slotMap) {
+    return $("titles").replaceChildren(...(inventory?.names ?? []).map(name => {
+      const li = document.createElement("li"); li.textContent = name; return li;
+    }));
+  }
+  $("titles").replaceChildren(...removable.map(entry => {
+    const li = document.createElement("li");
+    li.className = "entry";
+    const label = document.createElement("div");
+    label.textContent = entry.name || "(no name)";
+    const small = document.createElement("small");
+    small.textContent = (entry.kind === KIND.FUSION ? "Previous firmware" : "ClearWave app") + " · slot " + (entry.slot + 1);
+    label.append(small);
+    const b = document.createElement("button");
+    b.className = "minor";
+    b.textContent = "Remove";
+    b.disabled = !cable || !viewer?.ready || installing;
+    b.title = "Asks the radio first. Erases the app and its settings.";
+    b.onclick = () => removeApp(entry);
+    li.append(label, b);
+    return li;
+  }));
 }
 
 async function catalog() {
@@ -290,14 +379,12 @@ async function catalog() {
     : inventory.limit === 0 ? "No free app space"
     : inventory.names.length + " of " + inventory.limit + " installed";
   $("slots-note").textContent = !inventory ? "Protected slots stay untouched"
+    : inventory.limit === 0 && slotMap?.some(s => s.kind === KIND.FUSION) ? "Apps from your previous firmware fill the slots. Remove ones you no longer need below."
     : inventory.limit === 0 ? "All 64 slots hold another firmware's data or unreadable data. ClearWave leaves them untouched."
     : inventory.names.length >= inventory.limit ? "No free slots. Installed apps can still be updated."
     : protectedSlots ? protectedSlots + (protectedSlots === 1 ? " slot holds" : " slots hold") + " other data and stays untouched"
     : "Protected slots stay untouched";
-  $("inventory").hidden = !inventory?.names.length;
-  $("titles").replaceChildren(...(inventory?.names ?? []).map(name => {
-    const li = document.createElement("li"); li.textContent = name; return li;
-  }));
+  slotRows();
   const root = $("catalog");
   if (!apps) {
     try {
