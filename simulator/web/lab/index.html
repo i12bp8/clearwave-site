@@ -79,26 +79,40 @@
       </div>
       <div class="tools">
         <section id="remote">
-          <h2>Receiver control</h2>
-          <p>Step through channels or enter a frequency to tune directly.</p>
+          <h2>Remote control</h2>
+          <p>Press any key on the radio from here, or tune directly. Keyboard: arrows, Enter for M, Esc for EXIT, digits, <kbd>*</kbd> and <kbd>F</kbd>.</p>
           <fieldset id="controls" disabled>
+          <div id="keypad" class="keypad" aria-label="Radio keypad">
+            <div class="keyrow"><button data-key="0" class="key wide">M</button><button data-key="2" class="key" aria-label="Up">▲</button><button data-key="3" class="key" aria-label="Down">▼</button><button data-key="1" class="key wide">EXIT</button></div>
+            <div class="keyrow"><button data-key="5" class="key">1</button><button data-key="6" class="key">2</button><button data-key="7" class="key">3</button></div>
+            <div class="keyrow"><button data-key="8" class="key">4</button><button data-key="9" class="key">5</button><button data-key="10" class="key">6</button></div>
+            <div class="keyrow"><button data-key="11" class="key">7</button><button data-key="12" class="key">8</button><button data-key="13" class="key">9</button></div>
+            <div class="keyrow"><button data-key="14" class="key">✱</button><button data-key="4" class="key">0</button><button data-key="16" class="key">F</button></div>
+            <div class="keyrow"><button data-key="15" class="key wide">Side 1</button><button data-key="17" class="key wide">Side 2</button></div>
+          </div>
           <form id="tuner">
             <label for="frequency">Frequency in MHz</label>
             <div class="pair"><input id="frequency" type="number" step="0.00001" min="18" max="1300" value="145.525" required><button class="action">Tune</button></div>
           </form>
           <div class="steps"><button data-op="2">↓ Step</button><button data-op="3">A / B</button><button data-op="1">↑ Step</button></div>
           </fieldset>
-          <div class="note">Remote works only with a connected radio running ClearWave. The live display starts at once. To allow tuning, press <kbd>M 5 12</kbd> then <kbd>M</kbd> on the radio. EXIT or 60 seconds without use gives control back and restores your tuning.</div>
+          <div class="note">Works with a connected radio running ClearWave. PTT is not available remotely. Approving an app install or removal, the Transmit settings page and cable import need the radio's own keys.</div>
         </section>
         <section id="apps" hidden>
           <div class="section-top"><h2>Radio apps</h2><a href="#create" class="action">Create an app →</a></div>
+          <div id="leftover" class="leftover" role="alertdialog" aria-labelledby="leftover-title" hidden>
+            <strong id="leftover-title">Leftover apps from your previous firmware</strong>
+            <p id="leftover-text"></p>
+            <div class="actions"><button id="leftover-delete" class="action"></button><button id="leftover-later" class="minor">Not now</button></div>
+            <p id="leftover-status" class="note" role="status" hidden></p>
+          </div>
           <div class="budget">
             <div><strong id="slots">Up to 64 apps</strong><small id="slots-note">Protected slots stay untouched</small></div>
             <div><strong>4,092 bytes</strong><small>Code per app</small></div>
             <div><strong>4,000 bytes</strong><small>Assets per app</small></div>
           </div>
-          <details id="inventory" hidden><summary id="inventory-summary">Installed on this radio</summary><p class="note" id="remove-hint" role="status">To remove an app, first link the radio: press <kbd>M 5 12</kbd>, then <kbd>M</kbd>. Then choose Remove and confirm on the radio.</p><ul id="titles"></ul></details>
-          <p><span class="offline-guide"><a href="#remote">Set up your radio</a> to install. </span>On ClearWave, open <kbd>M 5 12</kbd> and press <kbd>M</kbd> to link. Review each install on the radio. Find saved apps under Apps → Installed.</p>
+          <details id="inventory" hidden><summary id="inventory-summary">Installed on this radio</summary><p class="note" id="remove-hint" role="status">Remove deletes an app and its settings from the radio.</p><ul id="titles"></ul></details>
+          <p><span class="offline-guide"><a href="#remote">Set up your radio</a> to install. </span>Review each install on the radio and press M to accept. Find saved apps under Apps → Installed.</p>
           <div id="catalog" class="catalog"><p class="note">Loading apps…</p></div>
           <p id="app-progress" class="note" role="status" hidden></p>
           <p class="note">Apps run with full access to the radio. Install only apps you trust.</p>

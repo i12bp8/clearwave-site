@@ -525,6 +525,16 @@ try {
               out.push(kind, ...[...name.padEnd(16, "\0")].map(c => c.charCodeAt(0)));
             }
             stream.enqueue(encode(0x7c96, Uint8Array.from(out)));
+          } else if (type === 0x7c01 && p[0] === 6) {
+            window.remote = [...p.slice(0, 2)];
+          } else if (type === 0x7c16) {
+            // Remove every previous-firmware app, already approved on the keypad.
+            const found = (window.slots ?? []).filter(s => s[0] === 2).length;
+            if (p[0] !== found) { stream.enqueue(encode(0x7c95, Uint8Array.of(10,0,0))); return; }
+            stream.enqueue(encode(0x7c95, Uint8Array.of(0,0,0)));
+            window.slots = window.slots.map(s => s[0] === 2 ? [0, ""] : s);
+            window.appLimit = (window.appLimit ?? 64) + found;
+            setTimeout(() => stream.enqueue(encode(0x7c97, Uint8Array.of(9,found,0))), 50);
           } else if (type === 0x7c14) {
             // A removal, already approved on the keypad.
             window.removed = [...p];
@@ -571,6 +581,12 @@ try {
   const mirror = await evaluate(pixels);
   assert.equal(mirror.filter(x => x === 39).length, 256);
   assert.equal(await evaluate('document.querySelector("#controls").disabled'), false);
+  // Remote keypad: every key goes to the radio as record 6, also from the keyboard.
+  await evaluate('document.querySelector("#keypad [data-key=\'0\']").click()');
+  await retry(() => evaluate('JSON.stringify(window.remote) === "[6,0]"'));
+  await evaluate('document.dispatchEvent(new KeyboardEvent("keydown", {key: "5"}))');
+  await retry(() => evaluate('JSON.stringify(window.remote) === "[6,9]"'));
+  await evaluate('window.keypadSent = sent.length');
   assert.deepEqual((await evaluate('sent[0]')).slice(0, 2), [0xab, 0xcd]);
   assert.deepEqual(await evaluate('sent[1]'), [85,170,5,0]);
   await retry(() => evaluate('document.querySelector("#slots").textContent === "0 of 64 installed"'));
@@ -579,7 +595,7 @@ try {
   await evaluate(`document.querySelector('[data-script-key="2"]').click()`);
   await retry(() => evaluate('document.querySelector("#tuned").textContent.includes("145.53750")'));
   assert.equal(await evaluate('document.body.classList.contains("live")'),true);
-  assert.equal(await evaluate('sent.some(b=>b.length===28)'),false);
+  assert.equal(await evaluate('sent.slice(window.keypadSent).some(b=>b.length===28)'),false);
   await evaluate(`document.querySelector('a[href="#remote"]').click()`);
   assert.deepEqual(await evaluate(pixels),mirror);
   await evaluate(`document.querySelector('a[href="#apps"]').click()`);
@@ -604,20 +620,29 @@ try {
     window.slots = Array.from({length: 64}, (_, i) => i === 0 ? [2, "Fox Hunt"] : i === 1 ? [2, "Snake"] : [3, ""]);
     document.querySelector("#connect").click()`);
   await retry(() => evaluate('document.querySelector("#slots").textContent === "No free app space"'));
-  await retry(() => evaluate('document.querySelector("#inventory-summary").textContent === "On this radio: 0 ClearWave, 2 from previous firmware, 62 protected, 0 free"'));
+  await retry(() => evaluate('document.querySelector("#inventory-summary").textContent === "On this radio: 0 ClearWave, 2 from previous firmware, 62 unrecognized, 0 unreadable, 0 free"'));
+  assert.match(await evaluate('document.querySelector("#leftover-text").textContent'), /We found 2 apps left by the firmware/);
+  assert.equal(await evaluate('document.querySelector("#leftover").hidden'), false);
+  assert.match(await evaluate('document.querySelector("#titles .protected pre").textContent'), /slot  3  00 00/);
   assert.match(await evaluate('document.querySelector("#slots-note").textContent'), /previous firmware/);
   assert.deepEqual(await evaluate('[...document.querySelectorAll("#titles .entry")].map(e => e.textContent)'),
     ["Fox HuntPrevious firmware · slot 1Remove", "SnakePrevious firmware · slot 2Remove"]);
   assert.deepEqual(await evaluate('[...document.querySelectorAll("#catalog button")].map(b => [b.textContent, b.disabled])'),
     catalog.map(() => ["No space", true]));
-  // Remove a Fusion app: slot and name go to the radio, which asks the owner.
-  await evaluate('document.querySelector("#titles .entry button").click()');
+  // Remove a Fusion app: confirmed in the browser, then slot and name go to the radio.
+  await evaluate('window.confirm = () => true; document.querySelector("#titles .entry button").click()');
   await retry(() => evaluate('document.querySelector("#app-progress").textContent === "Fox Hunt removed. Its slot is free for a new app."'));
   // Slot and title: 17 bytes, padded to an even length on the wire.
   assert.deepEqual((await evaluate("removed")).slice(0, 17), [0, ...Buffer.from("Fox Hunt".padEnd(16, "\0"))]);
   await retry(() => evaluate('document.querySelector("#slots").textContent === "0 of 1 installed"'));
   assert.equal(await evaluate('document.querySelectorAll("#titles .entry").length'), 1);
   assert.equal(await evaluate('document.querySelector("#catalog button").textContent'), "Install");
+  // Delete the remaining leftover app with the dialog.
+  assert.equal(await evaluate('document.querySelector("#leftover-delete").textContent'), "Delete all 1");
+  await evaluate('document.querySelector("#leftover-delete").click()');
+  await retry(() => evaluate('document.querySelector("#leftover-status").textContent === "1 app deleted. The space is free for ClearWave apps."'));
+  await retry(() => evaluate('document.querySelector("#slots").textContent === "0 of 2 installed"'));
+  assert.equal(await evaluate('document.querySelectorAll("#titles .entry").length'), 0);
   await evaluate('document.querySelector("#connect").click()');
   await retry(() => evaluate('!document.body.classList.contains("live") && !document.querySelector("#connect").disabled'));
   await evaluate('location.href="/"');

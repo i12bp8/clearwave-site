@@ -99,6 +99,7 @@ async function disconnect(message, refresh = false) {
   await port.close();
   inventory = null;
   slotMap = null;
+  leftoverNote = "";
   catalog();
   remoteState();
   tell(message);
@@ -173,12 +174,12 @@ async function send(bytes) {
 async function command(data) {
   if (!cable) return tell("Connect a radio to use Remote.");
   if (!viewer.ready) return tell("Waiting for a full radio screen.");
-  if (await send(encode(0x7c01, data))) tell("Check the live display. Receiver control needs M 5 12 then M on the radio.");
+  if (!(await send(encode(0x7c01, data)))) tell("The radio did not take that. Check the cable.");
 }
 $("start-connect").onclick = () => $("connect").click();
 $("connect").onclick = () => connect();
 async function connect(port = null) {
-  if (cable) return disconnect("Disconnected. Press EXIT on the radio to stop Lab link.");
+  if (cable) return disconnect("Disconnected.");
   if (!webSerialAvailable()) return tell("Use a desktop browser with Web Serial over HTTPS or localhost.");
   $("connect").disabled = true;
   remoteState();
@@ -218,7 +219,7 @@ async function connect(port = null) {
         remoteState();
         readInventory();
         $("source").textContent = "Radio · Live";
-        tell("Live screen. Press M 5 12 then M on the radio to allow control or receive an app.");
+        tell("Live screen. Use the keypad under Remote, or install apps.");
       }
       draw();
     }, () => disconnect("Radio disconnected. Check the cable before reconnecting."));
@@ -236,7 +237,20 @@ $("tuner").onsubmit = e => {
   e.preventDefault();
   command(receiveRecord(4, $("frequency").valueAsNumber));
 };
+// Remote keys: record 6 carries one key code, handled on the radio exactly
+// like its keypad. The radio ignores them where only its own keys may act.
 document.querySelectorAll("[data-op]").forEach(b => b.onclick = () => command(receiveRecord(Number(b.dataset.op))));
+const remoteKey = code => { const d = new Uint8Array(16); d[0] = 6; d[1] = code; return d; };
+document.querySelectorAll("[data-key]").forEach(b => b.onclick = () => command(remoteKey(Number(b.dataset.key))));
+const KEYBOARD = { ArrowUp: 2, ArrowDown: 3, Enter: 0, Escape: 1, "*": 14, f: 16, F: 16 };
+document.addEventListener("keydown", event => {
+  if (location.hash !== "#remote" && location.hash !== "") return;
+  if ($("controls").disabled || event.target.closest?.("input, textarea, select") || event.ctrlKey || event.metaKey || event.altKey) return;
+  const code = /^[0-9]$/.test(event.key) ? 4 + Number(event.key) : KEYBOARD[event.key];
+  if (code === undefined) return;
+  event.preventDefault();
+  command(remoteKey(code));
+});
 function download(blob, filename) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -250,7 +264,7 @@ $("capture").onclick = () => canvas.toBlob(blob => { if (blob) download(blob, "c
 let apps = null;
 let installing = false;
 const APP_STATUS = {
-  1: "The radio is not ready. On the radio press M 5 12, then M, and try again.",
+  1: "The radio is busy or its keys are locked. Finish on the radio and try again.",
   2: "The radio could not read this app. It may need a newer ClearWave.",
   4: "Install cancelled on the radio.",
   5: "No free app slot. Update an existing title or use a radio with space.",
@@ -312,8 +326,7 @@ async function readSlots(session) {
 }
 
 const REMOVE_STATUS = {
-  1: "The radio is not ready. On the radio press M 5 12, then M, and try again.",
-  4: "Kept on the radio. Nothing was removed.",
+  1: "The radio is busy or its keys are locked. Finish on the radio and try again.",
   6: "The radio could not erase that slot. Check the app list on the radio.",
   10: "That app is no longer in this slot. Reconnect to refresh the list.",
 };
@@ -322,6 +335,7 @@ const REMOVE_STATUS = {
 let removal = null;
 async function removeApp(entry) {
   if (!cable || !viewer?.ready || installing) return;
+  if (!confirm(`Delete ${entry.name || "this app"} from the radio? This erases the app and its settings and cannot be undone.`)) return;
   const session = cable;
   const progress = $("app-progress");
   const say = text => {
@@ -336,11 +350,11 @@ async function removeApp(entry) {
   catalog();
   try {
     const offered = await exchange(encode(0x7c14, Uint8Array.of(entry.slot, ...entry.raw)), 0x7c95, 3000);
-    if (!offered) return say("The radio did not answer. This needs a ClearWave build with app removal, linked with M 5 12 then M.");
+    if (!offered) return say("The radio did not answer. This needs ClearWave 0.1.0-beta.3 or newer.");
     if (offered[0] !== 0) return say(REMOVE_STATUS[offered[0]] ?? "The radio refused the removal.");
-    say(`Check the radio: press M to remove ${entry.name}, or EXIT to keep it.`);
-    const answer = await exchange(null, 0x7c97, 120000);
-    if (!answer) return say("No answer on the radio. Nothing was removed.");
+    say(`Deleting ${entry.name}…`);
+    const answer = await exchange(null, 0x7c97, 20000);
+    if (!answer) return say("No answer from the radio. Check the app list on the radio.");
     if (answer[0] !== 9) return say(REMOVE_STATUS[answer[0]] ?? "The radio did not remove the app.");
     if (session === cable) await readInventory();
     say(`${entry.name} removed. Its slot is free for a new app.`);
@@ -354,12 +368,58 @@ async function removeApp(entry) {
   }
 }
 
+// Apps left by the previous firmware cannot run on ClearWave. Offer to delete
+// them all; the radio asks once and erases only after M on its keypad.
+let leftoverNote = "";
+async function removeAll(count) {
+  if (!cable || !viewer?.ready || installing) return;
+  const session = cable;
+  const say = text => { leftoverNote = text; $("leftover-status").hidden = false; $("leftover-status").textContent = text; };
+  installing = true;
+  remoteState();
+  catalog();
+  try {
+    say("Asking the radio…");
+    const offered = await exchange(encode(0x7c16, Uint8Array.of(count)), 0x7c95, 3000);
+    if (!offered) return say("The radio did not answer. This needs ClearWave 0.1.0-beta.4 or newer.");
+    if (offered[0] !== 0) return say(REMOVE_STATUS[offered[0]] ?? "The radio refused.");
+    say(`Deleting ${count} apps… Keep the cable connected.`);
+    const answer = await exchange(null, 0x7c97, 120000);
+    if (!answer) return say("No answer from the radio. Check the app list on the radio.");
+    if (session === cable) await readInventory();
+    if (answer[0] === 9) return say(`${answer[1]} app${answer[1] === 1 ? "" : "s"} deleted. The space is free for ClearWave apps.`);
+    say((REMOVE_STATUS[answer[0]] ?? "The radio stopped.") + (answer[1] ? ` ${answer[1]} were deleted first.` : ""));
+  } catch {
+    say("Stopped. Check the radio for the result.");
+  } finally {
+    installing = false;
+    remoteState();
+    catalog();
+  }
+}
+$("leftover-later").onclick = () => { sessionStorage.setItem("clearwave.lab.leftover", "later"); $("leftover").hidden = true; };
+
+const hex = bytes => [...bytes].map(b => b.toString(16).padStart(2, "0")).join(" ");
+const ascii = bytes => [...bytes].map(b => b >= 32 && b < 127 ? String.fromCharCode(b) : "·").join("");
+
 function slotRows() {
   const removable = (slotMap ?? []).filter(s => s.kind === KIND.CLEARWAVE || s.kind === KIND.FUSION);
   $("inventory").hidden = !removable.length && !inventory?.names.length;
   const count = kind => (slotMap ?? []).filter(s => s.kind === kind).length;
+  const leftovers = count(KIND.FUSION);
+  $("leftover").hidden = !leftoverNote && (!leftovers || !cable || sessionStorage.getItem("clearwave.lab.leftover") === "later");
+  $("leftover-status").hidden = !leftoverNote;
+  $("leftover-status").textContent = leftoverNote;
+  $("leftover-text").hidden = $("leftover-delete").hidden = $("leftover-later").hidden = !leftovers;
+  if (leftovers) {
+    $("leftover-text").textContent = `We found ${leftovers} app${leftovers === 1 ? "" : "s"} left by the firmware this radio ran before. They don't work with ClearWave and take up app space. Delete them to free up space? This cannot be undone.`;
+    $("leftover-delete").textContent = `Delete all ${leftovers}`;
+    $("leftover-delete").disabled = !cable || !viewer?.ready || installing;
+    $("leftover-delete").onclick = () => removeAll(leftovers);
+  }
+  const unknown = count(KIND.OTHER), unreadable = count(KIND.UNREADABLE);
   $("inventory-summary").textContent = !slotMap ? "Installed on this radio"
-    : `On this radio: ${count(KIND.CLEARWAVE)} ClearWave, ${count(KIND.FUSION)} from previous firmware, ${count(KIND.OTHER) + count(KIND.UNREADABLE)} protected, ${count(KIND.BLANK)} free`;
+    : `On this radio: ${count(KIND.CLEARWAVE)} ClearWave, ${leftovers} from previous firmware, ${unknown} unrecognized, ${unreadable} unreadable, ${count(KIND.BLANK)} free`;
   if (!slotMap) {
     return $("titles").replaceChildren(...(inventory?.names ?? []).map(name => {
       const li = document.createElement("li"); li.textContent = name; return li;
@@ -389,7 +449,25 @@ function slotRows() {
       li.append(status);
     }
     return li;
-  }));
+  }), ...protectedRows());
+}
+
+// Slots ClearWave leaves alone, with their first bytes so the owner can see
+// what is there. Nothing here can be removed from the Lab.
+function protectedRows() {
+  const other = (slotMap ?? []).filter(s => s.kind === KIND.OTHER || s.kind === KIND.UNREADABLE);
+  if (!other.length) return [];
+  const li = document.createElement("li");
+  li.className = "protected";
+  const details = document.createElement("details");
+  const summary = document.createElement("summary");
+  summary.textContent = `${other.length} slot${other.length === 1 ? "" : "s"} ClearWave does not recognize (left untouched)`;
+  const pre = document.createElement("pre");
+  pre.textContent = other.map(s => `slot ${String(s.slot + 1).padStart(2)}  ` +
+    (s.kind === KIND.UNREADABLE ? "could not be read" : `${hex(s.raw)}  ${ascii(s.raw)}`)).join("\n");
+  details.append(summary, pre);
+  li.append(details);
+  return [li];
 }
 
 async function catalog() {
@@ -493,7 +571,7 @@ async function installApp(app, built = null) {
     if (!validPackage(data,app.name)) return say("Invalid package or size limit exceeded. Nothing was sent.");
     const header = data.subarray(0, 64), stream = data.subarray(64);
     const offered = await exchange(encode(0x7c10, header), 0x7c90, 3000);
-    if (!offered) return say("The radio did not answer. Check it is on ClearWave and linked (M 5 12, then M).");
+    if (!offered) return say("The radio did not answer. Check it is on and running ClearWave.");
     if (offered[0] !== 0) return say(APP_STATUS[offered[0]] ?? "The radio refused the app.");
     say(`Check the radio: press M to install ${app.name}, or EXIT to cancel.`);
     if (session !== cable) return say("Radio disconnected before approval.");

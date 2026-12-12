@@ -202,3 +202,15 @@ textarea,pre { width:100%; min-width:0; border:none; border-radius:12px; color:#
   .section-top .action { font-size:.82rem; padding:.5rem .65rem }
   #script .actions button { font-size:.82rem; padding:.6rem .65rem }
 }
+
+.keypad { display:grid; gap:.45rem; margin:.4rem 0 1.1rem; max-width:21rem }
+.keyrow { display:flex; gap:.45rem }
+.key { flex:1 1 0; min-height:2.6rem; border-radius:12px; border:1px solid var(--line); background:white; font-weight:600; font-size:1rem; cursor:pointer }
+.key.wide { flex:1.4 1 0; font-size:.85rem; letter-spacing:.02em }
+.key:active { transform:translateY(1px); background:#f2f2f2 }
+.leftover { border:1px solid #f0c48a; background:#fff7ec; border-radius:15px; padding:1rem 1.2rem; margin:0 0 1rem }
+.leftover p { margin:.4rem 0 .7rem; font-size:.92rem }
+.leftover .actions { display:flex; gap:.6rem; align-items:center }
+.leftover .minor { background:transparent; border:0; text-decoration:underline; color:var(--muted); cursor:pointer }
+#titles .protected { flex:1 1 100%; padding:.5rem .25rem; font-size:.85rem; color:var(--muted) }
+#titles .protected pre { font-size:.75rem; overflow-x:auto; background:#fff; border:1px solid var(--line); padding:.6rem; border-radius:10px }
