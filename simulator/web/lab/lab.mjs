@@ -316,11 +316,20 @@ const REMOVE_STATUS = {
   6: "The radio could not erase that slot. Check the app list on the radio.",
   10: "That app is no longer in this slot. Reconnect to refresh the list.",
 };
+// The latest removal message, shown on that app's own row: the list can be
+// long, and the catalog status line below it may be off screen.
+let removal = null;
 async function removeApp(entry) {
   if (!cable || !viewer?.ready || installing) return;
   const session = cable;
   const progress = $("app-progress");
-  const say = text => { progress.hidden = false; progress.textContent = text; };
+  const say = text => {
+    removal = { slot: entry.slot, text };
+    progress.hidden = false;
+    progress.textContent = text;
+    slotRows();
+  };
+  say("Asking the radio…");
   installing = true;
   remoteState();
   catalog();
@@ -334,6 +343,7 @@ async function removeApp(entry) {
     if (answer[0] !== 9) return say(REMOVE_STATUS[answer[0]] ?? "The radio did not remove the app.");
     if (session === cable) await readInventory();
     say(`${entry.name} removed. Its slot is free for a new app.`);
+    $("remove-hint").textContent = `${entry.name} removed. Its slot is free for a new app.`;
   } catch {
     say("Removal stopped. Check the radio for the result.");
   } finally {
@@ -357,6 +367,7 @@ function slotRows() {
   $("titles").replaceChildren(...removable.map(entry => {
     const li = document.createElement("li");
     li.className = "entry";
+    li.dataset.slot = entry.slot;
     const label = document.createElement("div");
     label.textContent = entry.name || "(no name)";
     const small = document.createElement("small");
@@ -369,6 +380,13 @@ function slotRows() {
     b.title = "Asks the radio first. Erases the app and its settings.";
     b.onclick = () => removeApp(entry);
     li.append(label, b);
+    if (removal?.slot === entry.slot) {
+      const status = document.createElement("p");
+      status.className = "row-status";
+      status.setAttribute("role", "status");
+      status.textContent = removal.text;
+      li.append(status);
+    }
     return li;
   }));
 }
