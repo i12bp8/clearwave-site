@@ -66,14 +66,14 @@ def verify_apps(folder):
     catalog = json.loads((folder / "catalog.json").read_text())["apps"]
     runtime = json.loads((folder / "runtime.json").read_text())
     names, files = set(), set()
-    for app in [*catalog, dict(runtime, file="script.cwa")]:
+    for app in [*catalog, dict(runtime, file="runtime.dat")]:
         file = app["file"]
-        require(re.fullmatch(r"[a-z0-9-]+\.cwa", file) and file not in files, file)
+        require((file == "runtime.dat" or re.fullmatch(r"[a-z0-9-]+\.cwa", file)) and file not in files, file)
         files.add(file)
         data = (folder / file).read_bytes()
         require(hashlib.sha256(data).hexdigest() == app["sha256"], file + " digest")
         magic, version, level, size, crc, assets, flags, asset_crc, entry, base = struct.unpack_from("<4sHHIIHHIII", data)
-        require((magic, version, level, flags, base) == (b"CWA1", 1, 1, 0, 0x20000000), file + " ABI")
+        require(level in (1, 2) and (magic, version, flags, base) == (b"CWA1", 1, 0, 0x20000000), file + " ABI")
         require(0 <= entry < size <= 4092 and entry % 2 == 0 and assets <= 4000
                 and len(data) == 64 + size + assets, file + " bounds")
         require(zlib.crc32(data[:60]) == int.from_bytes(data[60:64], "little")
@@ -82,12 +82,12 @@ def verify_apps(folder):
         name = data[32:48].rstrip(b"\0").decode("ascii")
         require(name and name.casefold() not in names, file + " duplicate title")
         names.add(name.casefold())
-        if file != "script.cwa":
+        if file != "runtime.dat":
             require(file == app["id"]+".cwa" and name == app["name"] and len(data) == app["size"]
                     and data[48:56].rstrip(b"\0").decode() == app["version"], file + " metadata")
         else:
             require(assets == 0, "Script runtime must have empty assets")
-    require(files == {f.name for f in folder.glob("*.cwa")}, "Unexpected or stale packages")
+    require(files - {"runtime.dat"} == {f.name for f in folder.glob("*.cwa")}, "Unexpected or stale packages")
     return catalog
 
 
@@ -108,7 +108,7 @@ def pages(output, owner, base, sources):
     (output / "llms.txt").write_text(f"""# ClearWave
 
 > Independent open-source Rust firmware for the Quansheng UV-K5(8) V3 with PY32F071.
-> Experimental software. Hardware reception and transmission remain unverified.
+> Experimental beta with limited hardware testing. Start with the receive-only build.
 
 - [Interactive simulator]({origin})
 - [Compatibility and backups]({origin}docs.html#doc-lab)
@@ -127,7 +127,7 @@ def pages(output, owner, base, sources):
             text = text.replace("<!-- community -->", f'''<div class="community">
               <strong>Contribute to ClearWave</strong>
               <a href="{repo}apps/blob/main/CONTRIBUTING.md">Submit an app ↗</a>
-              <a href="{repo}firmware/releases">Firmware releases ↗</a>
+              <a href="{repo}firmware/releases/tag/v{sources["version"]}">Current beta ↗</a>
               <a href="{repo}site">Site source ↗</a></div>''')
         key = path.relative_to(output).as_posix()
         if key in routes and "</head>" in text:
@@ -194,7 +194,7 @@ def main():
         shutil.copy2(release / image["file"], work / "target" / image["file"])
     subprocess.run(["bash", "tools/build_apps.sh"], cwd=work, check=True)
     folder = work / "simulator/web/apps"
-    catalog = verify_apps(folder)
+    catalog = json.loads((folder / "catalog.json").read_text())["apps"]
     for app in catalog:
         app["source"] = f'https://github.com/{args.owner}/clearwave-apps/tree/{sources["apps"]}/radio-apps/{app["id"]}'
     (folder / "catalog.json").write_text(json.dumps({"apps": catalog}, indent=2) + "\n")

@@ -46,8 +46,8 @@
               <path d="M65 103h46m-46 6h46m-46 10h46m-46 8h46m-46 8h46" stroke-dasharray="9 3"/>
             </g>
           </svg>
-          <h3>Other firmware</h3>
-          <p>Install ClearWave first. The installer will guide you through compatibility and backup before you switch.</p>
+          <h3>New to ClearWave?</h3>
+          <p>Check the <a href="/docs.html#doc-lab">installation guide</a> first. You’ll need a compatible V3 radio, a cable and a backup plan.</p>
           <a id="start-install" class="action" href="#firmware">Check availability →</a>
         </article>
         <article>
@@ -62,7 +62,7 @@
             </g>
           </svg>
           <h3>Already on ClearWave</h3>
-          <p>Plug in the programming cable and turn on the radio normally. Choose the cable in your browser.</p>
+          <p>Use receive-only mode with VOX off before connecting. If cable use has caused transmission, keep the radio off.</p>
           <button id="start-connect" class="action">Connect radio →</button>
         </article>
       </div>
@@ -101,26 +101,45 @@
               </div>
             </div>
           </fieldset>
-          <div class="note">Works with a radio running ClearWave 0.1.0-beta.4 or newer. PTT is not available remotely. The Transmit settings page and cable import need the radio's own keys.</div>
+          <div class="note">Remote works with ClearWave installed. PTT is not available remotely. The Transmit settings page and cable import need the radio's own keys.</div>
         </section>
         <section id="apps" hidden>
-          <div class="section-top"><h2>Radio apps</h2><a href="#create" class="action">Create an app →</a></div>
+          <div class="section-top"><h2>Community apps</h2><a href="#create" class="action">Create an app →</a></div>
           <div id="leftover" class="leftover" role="alertdialog" aria-labelledby="leftover-title" hidden>
             <strong id="leftover-title">Free up app space</strong>
             <p id="leftover-text"></p>
             <div class="actions"><button id="leftover-delete" class="action"></button><button id="leftover-copy" class="minor">Save a copy first</button><button id="leftover-later" class="minor">Not now</button></div>
             <p id="leftover-status" class="note" role="status" hidden></p>
           </div>
-          <div class="budget">
-            <div><strong id="slots">Up to 64 apps</strong><small id="slots-note">Protected slots stay untouched</small></div>
-            <div><strong>4,092 bytes</strong><small>Code per app</small></div>
-            <div><strong>4,000 bytes</strong><small>Assets per app</small></div>
-          </div>
+          <p>Start with the base firmware and add only what you use. Apps stay on your radio after a restart.</p>
+          <ol class="app-steps">
+            <li><strong>Connect</strong>Open <a href="#remote">Remote</a> with ClearWave running.</li>
+            <li><strong>Install</strong>Choose a trusted app here and confirm in Lab.</li>
+            <li><strong>Open</strong>Press <kbd>M</kbd> then <kbd>5</kbd> on the radio.</li>
+          </ol>
+          <p class="note"><strong id="slots">Up to 64 apps</strong> · <span id="slots-note">Protected slots stay untouched</span></p>
           <details id="inventory" hidden><summary id="inventory-summary">Installed on this radio</summary><p class="note" id="remove-hint" role="status">Remove deletes an app and its settings from the radio.</p><ul id="titles"></ul></details>
-          <p><span class="offline-guide"><a href="#remote">Set up your radio</a> to install. </span>Lab asks before each install. Find installed apps on the radio under Apps → Installed.</p>
+          <div class="browse">
+
+            <input id="find-app" type="search" aria-label="Search apps" placeholder="Search apps or authors">
+            <select id="category" aria-label="App category"><option value="">All categories</option><option>Audio</option><option>Decode</option><option>Explore</option><option>Measure</option><option>Installed</option></select>
+            <span id="matches" role="status"></span>
+          </div>
           <div id="catalog" class="catalog"><p class="note">Loading apps…</p></div>
           <p id="app-progress" class="note" role="status" hidden></p>
-          <p class="note">Apps run with full access to the radio. Install only apps you trust.</p>
+          <p class="note">Apps have full access to your radio. Install only apps you trust.</p>
+          <details id="private-test">
+            <summary>Test a local app</summary>
+            <p>Open one trusted .cwa file to inspect it here. It stays in this tab and never joins the catalog. Installing writes it to the connected radio.</p>
+            <div class="actions">
+              <button id="choose-package" class="minor">Choose file</button>
+              <input id="local-file" type="file" accept=".cwa" hidden>
+              <button id="local-install" class="action" disabled>Install for testing</button>
+              <button id="local-clear" class="minor" hidden>Clear</button>
+            </div>
+            <p id="local-info" class="note" style="overflow-wrap:anywhere" role="status"></p>
+          </details>
+
         </section>
         <section id="create" hidden>
           <div class="section-top"><h2>Create an app</h2>
@@ -129,6 +148,7 @@
             <button data-editor="rust" aria-pressed="false">Rust SDK</button>
           </div>
           </div>
+          <p>Choose a starter and select <strong>Run preview</strong>. Try the keys and signal slider without a cable. <a href="/docs.html#doc-build">Learn to build an app →</a></p>
           <div id="script">
             <div class="editor">
             <div class="fields">
@@ -139,7 +159,14 @@
               <button id="open-source">Open</button><button id="save-source">Save source</button>
               <input type="file" id="script-file" accept=".cw,.txt" hidden>
             </div>
+            <div class="snippets" aria-label="Insert a command">
+              <button data-add="text 3 12 Hello">+ Text</button>
+              <button data-add="box 0 24 128 1">+ Line</button>
+              <button data-add="rssi B&#10;plot 32 B">+ Graph</button>
+              <button data-add="show 100">+ Frame</button>
+            </div>
             <textarea id="code" rows="12" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
+            <div class="program-meter"><span id="usage"></span><span>Ctrl + Enter to run</span></div>
             <div class="actions">
               <button id="run" class="action">Run preview</button>
               <button id="package">Download app</button>
@@ -156,6 +183,11 @@
           <div class="steps"><button data-script-key="2">↑</button><button data-script-key="3">↓</button><button data-script-key="1">M</button><button data-script-key="4">✱</button><button id="stop">Stop</button></div>
           <label for="strength">Simulated signal <span id="signal-reading">120 / 511</span></label><input id="strength" type="range" min="0" max="511" value="120">
           <output id="tuned"></output>
+          <div id="peer" hidden>
+            <strong>Simulated receiver</strong>
+            <p>Browser only. No radio signal is sent.</p>
+            <output id="inbox" aria-live="polite"></output>
+          </div>
         </div>
 
             </div>
@@ -176,32 +208,40 @@ clear          Clear the screen
 text 2 4 Hello Draw a label at x, y
 number 2 18 A  Display a variable
 bar 2 40 B     Scale 0–511 across the screen
-show 100       Show screen and wait 100 ms</pre>
+tiny 2 4 RX    Small uppercase label
+box 0 12 128 1 Filled rectangle, x y w h
+mhz 2 16 A     Format a frequency in MHz
+plot 30 B      64 readings, 16 pixels tall
+show 100       Show screen and wait 100 ms
+
+Browser prototypes only
+morse CQ       Encode and read Morse
+message Hello  Send text to a virtual peer</pre>
+              <p>Use one Morse or chat event per frame. Save prototypes as source. They cannot be packaged or installed.</p>
               <p>Use show to read a new key. EXIT always closes the app. A preview uses a simulated signal and never changes the radio.</p>
             </details>
           </div>
           </div>
           <div id="rust" hidden>
             <div><h3>Write a native app</h3>
-            <p>Write native Rust for the keypad, display, receiver and audio sampler. Open the AIS and SSTV projects to see how to decode samples and draw live results.</p>
-            <a class="action" href="/apps/clearwave-sdk.zip" download>Download SDK and examples ↓</a>
+            <p>Write native Rust for the keypad, display, receiver and audio sampler. Build a package locally, then choose Test a local app under Apps.</p>
+            <a class="action" href="/apps/clearwave-sdk.zip" download>Download SDK ↓</a>
             </div><div><h3>Receiver projects</h3>
-            <p>For a weather sensor or tire pressure monitor, start with the signal meter, then write a decoder for the sensor’s modulation and packet format. A signal peak alone cannot identify a device.</p>
-            <p>APRS reception and broadcast FM are built into ClearWave. The app SDK supports receiving. It has no transmit or group messaging interface.</p>
+            <p>For a weather sensor or tire pressure monitor, measure the signal level and write a decoder for the sensor’s modulation and packet format. A signal peak alone cannot identify a device.</p>
+            <p>The app SDK supports receiving. It has no transmit or group messaging interface.</p>
             <p class="note">Native apps run with full hardware access. Review the code and build locally. <a href="/docs.html#doc-apps">Read the guide</a></p>
           </div>
           </div>
         </section>
         <section id="firmware" hidden>
           <h2>Firmware</h2>
-          <p>Experimental firmware for the Quansheng UV-K5(8) V3. Real-world reception and transmission on this build remain unverified.</p>
+          <p>For the Quansheng UV-K5(8) V3 with a PY32F071 chip. Read the <a href="/docs.html#doc-lab">compatibility and backup guide</a> before connecting. First setup erases channels, settings and apps when you confirm on the radio.</p>
           <div id="release" class="release" hidden>
             <p class="eyebrow">Experimental beta</p>
             <p class="version">ClearWave <span id="release-version"></span> · <span id="release-build"></span></p>
             <details><summary>Receive image details</summary><span id="release-size"></span> bytes · SHA-256 <code id="release-sha"></code></details>
-            <a class="action" id="release-install">Install or update →</a>
-            <details id="history" hidden><summary>All releases and changelogs</summary><div id="history-list"></div></details>
-            <p class="note">Start here if you have other firmware. A compatible backup from this exact radio is required. If the installer cannot read your firmware and you have no verified backup, stop here.</p>
+            <a class="action" id="release-install">Open installer →</a>
+            <p class="note">Start with Receive only if you just want to listen. A compatible backup from this exact radio is required. If the installer cannot read your firmware and you have no verified backup, stop here.</p>
           </div>
           <p id="unavailable" class="note">No reviewed update is available in this build. The installer stays offline until the image passes review.</p>
           <details><summary>Check a local image</summary>
@@ -215,7 +255,7 @@ show 100       Show screen and wait 100 ms</pre>
       <dialog id="install-confirm" class="confirm" aria-labelledby="install-confirm-title">
       <form method="dialog">
         <strong id="install-confirm-title"></strong>
-        <p>Apps run with full access to the radio. Apps listed here were reviewed on GitHub before they were published; an app you build in Create is your own code.</p>
+        <p>Apps run with full access to the radio. Local test files stay out of the catalog.</p>
         <label class="inline"><input type="checkbox" id="install-dont-ask"> Don't ask again on this computer</label>
         <div class="actions"><button value="cancel" class="minor">Cancel</button><button value="ok" id="install-confirm-ok" class="action">Install</button></div>
       </form>

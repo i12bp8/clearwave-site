@@ -47,7 +47,7 @@ class SiteTests(unittest.TestCase):
         struct.pack_into("<I", data, 60, zlib.crc32(data[:60]))
         (self.root / "catalog.json").write_text('{"apps":[]}')
         for content in [code, b"abce"]:
-            (self.root / "script.cwa").write_bytes(data + content)
+            (self.root / "runtime.dat").write_bytes(data + content)
             (self.root / "runtime.json").write_text(json.dumps({"sha256":hashlib.sha256(data+content).hexdigest()}))
             if content == code:
                 build.verify_apps(self.root)

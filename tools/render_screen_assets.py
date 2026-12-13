@@ -81,8 +81,8 @@ def main():
     args = parser.parse_args()
 
     snapshots = sorted(SNAPSHOTS.glob("*.pbm"))
-    if len(snapshots) != 7:
-        raise SystemExit(f"Expected seven reviewed snapshots, found {len(snapshots)}")
+    if {p.stem for p in snapshots} != {"apps_empty", "banks", "channels", "controls", "dual", "keypad", "launcher", "radio", "settings"}:
+        raise SystemExit(f"Expected nine reviewed snapshots, found {len(snapshots)}")
     OUTPUT.mkdir(parents=True, exist_ok=True)
     stale = []
     for path in snapshots:

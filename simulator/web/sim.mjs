@@ -49,25 +49,24 @@ async function start() {
     "↑ ↓ select a control. 0–9 sets squelch on the first row. ✱ opens Sound. S edits step.",
     "Choose with ↑ or ↓ or a number. M changes it or opens the page. EXIT goes back.",
     "↑ or ↓ chooses a scan. With favorites, 2 sets priority. M starts.",
-    "✱ jumps groups. ↑ ↓ browse all apps. M opens or type both digits, like 02 for FM or 10 for Counter.",
-    "Use ↑ ↓ and M, or press a shortcut. 5 opens Apps. S opens Spectrum. ✱ locks the keypad.",
+    "Only installed apps appear here. Use Radio Lab to test or install one.",
+    "Use ↑ ↓ and M, or press a shortcut. 5 opens Apps. 6 opens Channel bank. ✱ locks the keypad.",
     "Enter the frequency in kHz. M confirms. ✱ deletes a digit.",
     "M keeps. ✱ skips. 0 undoes a skip. EXIT returns to your station.",
-    "EXIT closes the app. F keeps it running and returns home.",
   ];
   const shortcuts = [...document.querySelectorAll("[data-demo]")];
   function guide() {
     const hint = wasm.cw_hint();
     const screen = hint % 10;
-    const selected = [7, 8].includes(screen) ? 4 : screen === 9 ? 5 : screen;
+    const selected = hint === 6 ? 0
+      : hint === 91 ? 6
+      : [7, 8].includes(screen) ? 4 : screen;
     shortcuts.forEach((button, i) => button.setAttribute("aria-pressed", String(selected === i + 1)));
     const message = hint === 120 ? "Simulation only. Release PTT in Hold mode or tap again in OnePush. No microphone or radio is used."
-      : hint === 125 ? "Use the signal slider for Fox Hunt. Audio decoders need a radio. M pauses, ✱ resets."
-      : hint === 145 ? "Use the Lab page to try temporary receiver controls and build a tool."
       : hint === 135 ? "Cable import is available on the radio. This preview cannot access a cable."
+      : hint === 137 ? "First start on a real radio: M erases the old data and starts on PMR446, keeping calibration. EXIT asks again next time."
       : hint === 103 ? "Choose with ↑ or ↓. M changes the home display or switches Light on RX. EXIT goes back."
       : hint === 106 ? "Save the current frequency as a channel, rename it, choose its scan list or delete it."
-      : hint === 107 ? "S seeks. M saves or removes a station. ✱ recalls. Type 1015 then M for 101.5 MHz."
       : hint === 108 ? "Firmware, build, channels and battery. EXIT goes back."
       : hint === 105 ? "Choose with ↑ or ↓. M changes the audio level or a sound profile, or switches the noise gate."
       : hint === 104 ? "M changes the band, power or time limit, or switches Legal limits. Transmit stays off until you pick a band."
@@ -75,14 +74,12 @@ async function start() {
       : hint === 70 ? "Keypad locked. Press M then ✱ to unlock."
       : hint === 80 ? "Press ✱ to unlock."
       : hint === 63 ? "Choose with ↑ or ↓. M changes a key or locks the keypad. EXIT goes back to Settings."
-      : hint === 45 ? "1 changes spacing. 2 holds peaks. ✱ freezes the strongest signal. Arrows select. M tunes."
-      : hint === 55 ? "✱ filters calls. ↑ ↓ select. M tunes. 0 opens the clear prompt."
       : hint === 31 ? "M tunes to the selected station. ✱ shows all channels."
       : hint === 20 ? "Type the frequency in kHz. M tunes. ✱ erases a digit."
       : hint === 21 ? "Enter the channel number. M tunes. ✱ erases a digit."
       : hint === 27 ? hints[7]
       : hint >= 10 ? "↑ or ↓ changes the value. M applies it. EXIT cancels." : hints[screen];
-    const suggested = hint === 70 ? [10] : hint === 80 ? [14] : hint === 45 ? [14,10] : hint === 55 ? [12,13,10] : hint === 5 ? [14, 10] : hint === 9 ? [11] :
+    const suggested = hint === 70 ? [10] : hint === 80 ? [14] : hint === 5 ? [11] : hint === 9 ? [11] :
       hint >= 20 && hint < 30 ? [14, 10] : screen === 8 ? [10, 11] : screen === 0 ? [] : [10, 12, 13];
     for (const button of document.querySelectorAll(".key[data-key]")) {
       button.classList.toggle("suggested", suggested.includes(Number(button.dataset.key)));

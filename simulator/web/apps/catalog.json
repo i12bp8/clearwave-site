@@ -1,0 +1,76 @@
+{
+  "apps": [
+    {
+      "id": "fm-radio",
+      "name": "FM radio",
+      "github": "i12bp8",
+      "category": "Audio",
+      "controls": "",
+      "version": "0.3.0",
+      "description": "Scan 64\u2013108 MHz, browse station peaks and keep up to 15 favorites.",
+      "file": "fm-radio.cwa",
+      "size": 3972,
+      "sha256": "f418e18fd283794739d7515e566c7958cbf1ca71c8bbe64c9e5123a3a95a0f16",
+      "buttons": [
+        {
+          "keys": [
+            "M"
+          ],
+          "action": "Find a station when quiet. During playback, save or remove a favorite."
+        },
+        {
+          "keys": [
+            "SIDE 1"
+          ],
+          "action": "Seek the next station."
+        },
+        {
+          "keys": [
+            "SIDE 2"
+          ],
+          "action": "Scan the whole band and play the strongest station."
+        },
+        {
+          "keys": [
+            "UP",
+            "DOWN"
+          ],
+          "action": "Browse peaks after a scan or move in 0.1 MHz steps."
+        },
+        {
+          "keys": [
+            "F"
+          ],
+          "action": "Switch between peaks and fine tuning."
+        },
+        {
+          "keys": [
+            "*"
+          ],
+          "action": "Next favorite, or backspace while entering a frequency."
+        },
+        {
+          "keys": [
+            "0\u20139",
+            "M"
+          ],
+          "sequence": true,
+          "action": "Tune directly. Enter 995 for 99.5 MHz."
+        },
+        {
+          "keys": [
+            "M"
+          ],
+          "action": "During a scan, stop and listen here."
+        },
+        {
+          "keys": [
+            "EXIT"
+          ],
+          "action": "Cancel a scan or entry. Otherwise save and close."
+        }
+      ],
+      "screen": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYB4B4AAwAAAAAAAAAAAAAOB/h/gAcAAAAAAAAAAAAAHgYYYYAPAAAAAAAAH//gADYMDMDAGwAAAAAAOB//4ABmDAzAwDMAAAAAADgf/+AABgwMwMADAAAAAAO4Hi7gAAYMDMDAAwAAAAADuB7k4AAGDAzAwAMAAAAAO7geauAABgwMwMADAAAAADu4Hu7gAAYMDMDAAwAAAAO7uB7u4AAGDAzAwAMCKuADu7gf/+AABgwMwMADA2ogO7u4H//gAAYGGGGOAwKuQDu7uB//4AA/h/h/jh/CKoA7u7gAAAAAP4HgHg4fwirgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAbk7kkIRq7AAAAAAAAAAAAISkStCKiooAAAAAAAAAAABE5EqwiozKAAAAAAAAAAAAJKRKkIqKigAAAAAAAAAAAMSk5JDkauwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAfAAAAAAAAAAAAAAAAAAAADwAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAHAGAAAAAPAAAAAAAAAAAABwBgDwAAAAAAAAAAAAAAAAcAYAAAAAcAAAAAAAAAAAAHAGAHAAAHAAAAAAeAAAAABwBgBwAABwAAAAAAAAHgAAcAYAcAAAcAAAAAA4AAAAAHAGAHAAAHAAAAAAOAAOAAN8BgBwAABwAAAAADgADgADfAYAcAAAcAAAAAA4AA4AA3wGA3wAA3wAAAAAOAAOABt9hgN8AAN8AAQAQTwATwSbfaYTfQQTfQQEAEk8gE8Em32mk30kk30kBABJPJJPJJt9ppN9JJN9JASSSTySTySbfaaTfSSTfSQAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////////////////////////1Pm3tFR/7vm1H/jxFo///9V6l5XW/+T3VX/797K////U+qek7v/q+xU/+fO0n///1fq3tdb/7v1Vf/v3tr///8X5t7RW/+7zWx/79xaP////////////////////////////////////////////w=="
+    }
+  ]
+}

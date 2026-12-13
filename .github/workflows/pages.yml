@@ -27,7 +27,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           OWNER: ${{ github.repository_owner }}
-        run: python3 latest.py "$OWNER" release releases >> "$GITHUB_OUTPUT"
+        run: python3 latest.py "$OWNER" release >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7.0.1
         with:
           repository: ${{ github.repository_owner }}/clearwave-firmware
@@ -55,7 +55,7 @@ jobs:
           CHROMIUM: google-chrome
         run: |
           if [ "$BASE" = / ]; then BASE=""; fi
-          python3 build.py firmware-source apps-source release work --test --owner "$OWNER" --base "$BASE" --releases releases
+          python3 build.py firmware-source apps-source release work --test --owner "$OWNER" --base "$BASE"
       - uses: actions/upload-pages-artifact@v5.0.0
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:

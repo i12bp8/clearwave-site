@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
+import { crc32 } from "node:zlib";
 import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -34,7 +35,7 @@ const files = new Map([
   ["/firmware/release.json", ["firmware/release.json", "application/json"]],
   ["/firmware/releases.json", ["firmware/releases.json", "application/json"]],
   ["/apps/catalog.json", ["apps/catalog.json", "application/json"]],
-  ...["signal-meter.cwa","ais.cwa","sstv.cwa","script.cwa","runtime.json","clearwave-sdk.zip"].map(name=>["/apps/"+name,["apps/"+name,"application/octet-stream"]]),
+  ...["runtime.dat","runtime.json","clearwave-sdk.zip"].map(name=>["/apps/"+name,["apps/"+name,"application/octet-stream"]]),
   ["/flasher.html", ["flasher.html", "text/html"]],
   ["/firmware/catalog.json", ["firmware/catalog.json", "application/json"]],
   ["/firmware/clearwave-rx-trial-081f5319.bin", ["firmware/clearwave-rx-trial-081f5319.bin", "application/octet-stream"]],
@@ -46,10 +47,21 @@ for (const module of ["native", "app", "radio", "protocol", "firmware", "logo", 
 // Exercise the historical installer only in this private test server.
 const profile = await mkdtemp(join(tmpdir(), "clearwave-chromium-"));
 if (legacy) execFileSync("python3", ["tools/stage_firmware.py", profile]);
-for (const {file} of JSON.parse(await readFile("simulator/web/apps/catalog.json","utf8")).apps)
-  files.set("/apps/"+file, ["apps/"+file, "application/octet-stream"]);
+// Exercise catalog installs with synthetic fixtures only in this test server.
+const {hash, pack, compile} = await import("./web/lab/studio.mjs");
+const base = await readFile("target/clearwave-simulator/apps/runtime.dat");
+const packages = new Map(), catalog = [];
+for (const name of ["Test One","Test Two","Test Three"]) {
+  const file = name.replace(" ","-").toLowerCase()+".cwa";
+  const data = Buffer.from(await pack(name,compile("show 100"),base,await hash(base)));
+  packages.set("/apps/"+file,data);
+  catalog.push({name,file,github:"tester",category:"Audio",size:data.length,version:"1.1.0",sha256:await hash(data)});
+}
+let testCatalog = false;
 const server = createServer(async (req, res) => {
   const route = req.url.split("?")[0];
+  if (testCatalog && route === "/apps/catalog.json") return res.writeHead(200, {"Content-Type":"application/json"}).end(JSON.stringify({apps:catalog}));
+  if (testCatalog && packages.has(route)) return res.writeHead(200).end(packages.get(route));
   // Every archived release: firmware/<tag>/ holds the same three files.
   const archived = route.match(/^\/(firmware\/v\d+\.\d+\.\d+(?:-beta\.\d+)?\/(?:release\.json|clearwave-native(?:-tx)?\.bin))$/);
   const file = files.get(route) ?? (archived && [archived[1], "application/octet-stream"]);
@@ -179,10 +191,11 @@ try {
   })()`), false, "Arrow keys must scroll the page when the radio is off screen");
   await evaluate('document.getElementById("simulator").scrollIntoView({ block: "center", behavior: "instant" })');
   await delay(300);
-  assert.equal(await evaluate('document.querySelectorAll("[data-demo]").length'), 5);
+  assert.equal(await evaluate('document.querySelectorAll("[data-demo]").length'), 6);
 
   await evaluate('document.querySelector("[data-key=\\"10\\"]").click()');
   assert.notDeepEqual(await evaluate(pixels), desktop);
+  assert.equal(await evaluate('document.querySelector("[data-demo][aria-pressed=true]")'),null);
   await evaluate('window.dispatchEvent(new KeyboardEvent("keydown", {key:"Escape"}))');
   assert.deepEqual(await evaluate(pixels), desktop);
   await evaluate('signal.value = 0; signal.dispatchEvent(new Event("input"));');
@@ -249,7 +262,7 @@ try {
   await evaluate("reset.click()");
   // Keep the signal indicator quiet across the change from Ridge to River.
   await evaluate('signal.value = 0; signal.dispatchEvent(new Event("input"));');
-  for (const code of [10,6,5]) await press(code);
+  for (const code of [10,3,12,12,10,5]) await press(code);
   const emptyBank = await evaluate(pixels);
   await press(10);
   assert.deepEqual(await evaluate(pixels),emptyBank);
@@ -277,13 +290,6 @@ try {
   const low=await evaluate(pixels);
   assert.notDeepEqual(low.slice(128*3,128*3+100),volts.slice(128*3,128*3+100));
   assert.deepEqual(low.slice(128*12),desktop.slice(128*12));
-  await evaluate("reset.click()");
-  for (const code of [10,5,0,9,1,10,15]) await press(code);
-  assert.deepEqual(await evaluate(pixels),desktop);
-  await delay(1200);
-  assert.notDeepEqual(await evaluate(pixels),desktop);
-  await press(11);
-  assert.deepEqual(await evaluate(pixels),desktop);
   await evaluate("reset.click()");
   // Save two generations and corrupt the newest one to exercise recovery.
   for (const code of [10,7,10,12,10,11]) await press(code);
@@ -346,53 +352,18 @@ try {
   assert.deepEqual(await evaluate(pixels), desktop);
   for (const code of [10, 4, 10, 12, 11]) await press(code);
   assert.deepEqual(await evaluate(pixels), desktop);
-  for (const code of [10, 5, 0, 8, 10]) await press(code);
-  const started = await evaluate(pixels);
-  await delay(350);
-  assert.notDeepEqual(await evaluate(pixels), started);
-  await press(10);
-  const paused = await evaluate(pixels);
-  await delay(250);
-  assert.deepEqual(await evaluate(pixels), paused);
+  for (const code of [10, 5]) await press(code);
+  const emptyApps = await evaluate(pixels);
+  assert.notDeepEqual(emptyApps, desktop);
+  for (const code of [1, 0, 10, 14, 12]) await press(code);
+  assert.deepEqual(await evaluate(pixels), emptyApps);
   await press(11);
-  const appList = await evaluate(pixels);
-  await press(1);
-  assert.notDeepEqual(await evaluate(pixels), appList);
-  await press(11);
-  assert.deepEqual(await evaluate(pixels), appList);
-  for (const code of [1, 0]) await press(code);
-  const counter = await evaluate(pixels);
-  await press(10);
-  assert.notDeepEqual(await evaluate(pixels), counter);
-  await press(15);
   assert.deepEqual(await evaluate(pixels), desktop);
-  for (const code of [10, 5, 0, 1]) await press(code);
-  await delay(250);
-  await press(14);
-  const frozen = await evaluate(pixels);
-  assert.notDeepEqual(frozen, desktop);
-  await delay(250);
-  assert.deepEqual(await evaluate(pixels), frozen);
-  for (const code of [11, 0, 3]) await press(code);
-  assert.notDeepEqual(await evaluate(pixels), frozen);
-  await press(15);
-  assert.deepEqual(await evaluate(pixels), desktop);
-  // Check FM preset recall and the virtual receiver stopping on 101.5.
-  for (const code of [10, 5, 0, 2, 1, 0, 1, 5, 10, 10]) await press(code);
-  const preset = await evaluate(pixels);
-  await press(13);
-  assert.notDeepEqual(await evaluate(pixels), preset);
-  await press(14);
-  assert.deepEqual(await evaluate(pixels), preset);
-  await press(13);
-  await press(16);
-  await retry(async () => JSON.stringify(await evaluate(pixels)) === JSON.stringify(preset));
-  await press(15);
   // The UV-K5 screen is 1.6 : 1 (pixels 4 wide by 5 tall).
   const shape = await evaluate('(() => { const r = lcd.getBoundingClientRect(); return r.width / r.height; })()');
   assert.ok(Math.abs(shape - 1.6) < 0.02, `LCD aspect ${shape}`);
 
-  for (const [i, name] of ["channels", "controls", "settings", "scan", "apps"].entries()) {
+  for (const [i, name] of ["channels", "controls", "settings", "scan", "apps", "banks"].entries()) {
     await evaluate("reset.click()");
     await press(10);
     await press(i + 1);
@@ -418,9 +389,9 @@ try {
     };
   })()`);
   assert.equal(docs.status, 200);
-  assert.equal(docs.sections, 7, "Every document must render a section");
+  assert.equal(docs.sections, 8, "Every document must render a section");
   assert.ok(docs.tables >= 3, "Markdown tables must render");
-  assert.equal(docs.toc, 7);
+  assert.equal(docs.toc, 8);
 
   // Public pages offer one product and no migration choices.
   for (const page of (preview ? ["index.html", "docs.html"] : ["index.html", "flasher.html", "docs.html"])) {
@@ -432,14 +403,7 @@ try {
   assert.equal(await evaluate('location.pathname'), "/lab");
   await retry(() => evaluate('document.querySelector("#example")?.options.length > 0'));
   assert.equal(await evaluate('document.querySelectorAll("a[href*=flasher]:not(#history a)").length'), preview ? 0 : 2);
-  // The Firmware tab lists every published release with its notes; older
-  // ones open the installer with that version chosen.
-  const published = await evaluate('fetch("/firmware/releases.json").then(r => r.ok ? r.json() : null)');
-  if (published) {
-    await retry(() => evaluate(`document.querySelectorAll("#history-list article").length === ${published.releases.length}`));
-    const older = published.releases.find(r => !r.current);
-    if (older) assert.equal(await evaluate(`[...document.querySelectorAll("#history a")].some(a => a.href.endsWith("flasher.html?version=${older.tag}"))`), true);
-  }
+  assert.equal(await evaluate('document.querySelector("#history")'), null);
   assert.equal(await evaluate('document.querySelector("#welcome").hidden'), false);
   const labShot = async name => {
     if (process.env.CW_LAB_SHOTS) {
@@ -491,7 +455,55 @@ try {
     await evaluate(`document.querySelector("#strength").value=${value};document.querySelector("#strength").dispatchEvent(new Event("input"))`);
     await retry(() => evaluate(`${previewPixels}.slice(128*30,128*31).filter(v=>v===39).length===${width}`));
   }
+  await evaluate(`document.querySelector("#example").value="Blank"; document.querySelector("#example").onchange();
+    const source = document.querySelector("#code"); source.setSelectionRange(source.value.length, source.value.length);
+    document.querySelector('[data-add^="rssi"]').click();`);
+  assert.ok(await evaluate('document.querySelector("#code").value.includes("plot 32 B\\nshow 100")'));
+  await evaluate('document.querySelector("#code").dispatchEvent(new KeyboardEvent("keydown",{ctrlKey:true,key:"Enter"}))');
+  await retry(() => evaluate('document.querySelector("#run").textContent === "Restart"'));
+  for (const [name,key,expected] of [["Morse preview",1,"Decoded · CQ DE CW"],["Chat preview",2,"Received · At the lake"]]) {
+    await evaluate(`document.querySelector("#example").value = ${JSON.stringify(name)}; document.querySelector("#example").onchange(); document.querySelector('[data-script-key="${key}"]').click()`);
+    await retry(() => evaluate(`document.querySelector("#inbox").textContent.includes(${JSON.stringify(expected)})`));
+    assert.ok(await evaluate('document.querySelector("#package").disabled && document.querySelector("#send-app").disabled'));
+  }
+  await evaluate('document.querySelector("#example").value="Signal Trail"; document.querySelector("#example").onchange()');
+  await retry(() => evaluate(`${previewPixels}.slice(128*30,128*46).some(v=>v===39)`));
+  await evaluate('document.querySelector("#example").value="Channel Scout"; document.querySelector("#example").onchange()');
+  assert.equal(await evaluate('document.querySelector("#package").disabled'),false);
   await evaluate('document.querySelector("#stop").click();document.querySelector("a[href=\\"#apps\\"]").click()');
+  const publishedApps = JSON.parse(await readFile("target/clearwave-simulator/apps/catalog.json","utf8")).apps;
+  if (!publishedApps.length) await retry(() => evaluate('document.querySelector("#catalog").textContent.includes("No apps are published")'));
+  const guides = publishedApps.filter(a => a.buttons?.length);
+  if (guides.length) {
+    await retry(() => evaluate('document.querySelectorAll(".button-guide").length === '+guides.length));
+    assert.deepEqual(await evaluate('[...document.querySelectorAll(".button-guide kbd")].map(k=>k.textContent)'),
+      guides.flatMap(a=>a.buttons.flatMap(b=>b.keys)));
+    await evaluate('document.querySelector(".button-guide").open=true');
+    await labShot("button-guide");
+    await send("Emulation.setDeviceMetricsOverride", {width:375,height:812,deviceScaleFactor:1,mobile:true});
+    await labShot("button-guide-mobile");
+    assert.ok(await evaluate('[...document.querySelectorAll(".button-guide")].every(d=>d.scrollWidth<=d.clientWidth+1)'));
+    await send("Emulation.setDeviceMetricsOverride", {width:1280,height:880,deviceScaleFactor:1,mobile:false});
+  }
+  const loadLocal = bytes => evaluate(`(async () => {
+    const input = document.querySelector("#local-file");
+    const dt = new DataTransfer();
+    dt.items.add(new File([Uint8Array.from(${JSON.stringify([...bytes])})],"sample.cwa"));
+    input.files = dt.files;
+    await input.onchange();
+  })()`);
+  // Optionally exercise a private native package without putting it in the catalog.
+  const sample = process.env.CW_TEST_PACKAGE
+    ? await readFile(process.env.CW_TEST_PACKAGE)
+    : packages.get("/apps/"+catalog[0].file);
+  const localDigest = await hash(sample);
+  await loadLocal(sample.subarray(0,100));
+  assert.equal(await evaluate('document.querySelector("#local-install").disabled'),true);
+  await loadLocal(sample);
+  assert.ok(await evaluate('document.querySelector("#local-info").textContent.includes("'+localDigest+'")'));
+  assert.equal(await evaluate('document.querySelector("#local-install").disabled'),true);
+  assert.equal(await evaluate('document.querySelectorAll("#catalog .entry").length'),publishedApps.length);
+  testCatalog = true;
   // A virtual ClearWave radio: it answers the identity request, then streams
   // fragmented K5Viewer v2 frames once the viewer asks.
   const identity = new Uint8Array(36);
@@ -500,6 +512,9 @@ try {
   const fakeRadio = `(() => {
     window.sent = [];
     window.loaded = [];
+    window.headers = [];
+    window.slots = [];
+    delete window.removed;
     let stream;
     const hello = ${JSON.stringify(hello)};
     const port = {
@@ -525,6 +540,10 @@ try {
               out.push(kind, ...[...name.padEnd(16, "\0")].map(c => c.charCodeAt(0)));
             }
             stream.enqueue(encode(0x7c96, Uint8Array.from(out)));
+          } else if (type === 0x7c19) {
+            const header = headers[p[0]];
+            if (!header || p[1] || p[2]) throw Error("Unexpected slot read");
+            stream.enqueue(encode(0x7c99, Uint8Array.of(p[0], 0, 0, ...header, ...new Uint8Array(64))));
           } else if (type === 0x7c01 && p[0] === 6) {
             window.remote = [...p.slice(0, 2)];
           } else if (type === 0x7c18) {
@@ -547,8 +566,11 @@ try {
           } else if (type === 0x7c14) {
             // A removal, already approved on the keypad.
             window.removed = [...p];
+            if (slots[p[0]][0] === 1) {
+              window.loaded = loaded.filter(name => !name.every((b, i) => b === p[1+i]));
+              delete headers[p[0]];
+            } else window.appLimit = (window.appLimit ?? 64) + 1;
             window.slots[p[0]] = [0, ""];
-            window.appLimit = (window.appLimit ?? 64) + 1;
             // Accepted and done in one USB read, as a real adapter delivers them.
             stream.enqueue(Uint8Array.from([...encode(0x7c95, Uint8Array.of(0,0,0)), ...encode(0x7c97, Uint8Array.of(9,0,0))]));
           } else if (type === 0x7c10) {
@@ -565,7 +587,15 @@ try {
             const next = p[0] + p[1] * 256 + p[2];
             stream.enqueue(encode(0x7c92, Uint8Array.of(3, next & 255, next >> 8)));
           } else if (type === 0x7c12) {
-            loaded.push(installed.slice(32,48));
+            const raw = installed.slice(32,48);
+            const name = String.fromCharCode(...raw).split("\0")[0];
+            let slot = slots.findIndex(([kind, title]) => kind === 1 && title === name);
+            if (slot < 0) {
+              slot = slots.length;
+              loaded.push(raw);
+            }
+            slots[slot] = [1, name];
+            headers[slot] = installed.slice(0,64);
             stream.enqueue(encode(0x7c93, Uint8Array.of(7,0,0)));
           }
           return;
@@ -614,9 +644,17 @@ try {
   assert.deepEqual(await evaluate(pixels),mirror);
   await evaluate(`document.querySelector('a[href="#apps"]').click()`);
   // Install a site-hosted app: checked against the catalog, approved on the radio, streamed.
-  const catalog = JSON.parse(await readFile("simulator/web/apps/catalog.json","utf8")).apps;
+
+  assert.deepEqual(await evaluate('[...document.querySelectorAll("#catalog .app-author")].map(a => [a.textContent, a.href])'),
+    catalog.map(app => ["@" + app.github, "https://github.com/" + app.github]));
+  assert.equal(await evaluate('document.querySelectorAll("#catalog canvas").length'),catalog.filter(app=>app.screen).length);
+  await evaluate('document.querySelector("#category").value="Audio"; document.querySelector("#category").onchange()');
+  assert.equal(await evaluate('document.querySelectorAll("#catalog .entry").length'),catalog.filter(app=>app.category==="Audio").length);
+  await evaluate('document.querySelector("#category").value=""; document.querySelector("#find-app").value="test two"; document.querySelector("#find-app").oninput()');
+  assert.equal(await evaluate('document.querySelectorAll("#catalog .entry").length'),1);
+  await evaluate('document.querySelector("#find-app").value=""; document.querySelector("#find-app").oninput()');
   for (const [index, app] of catalog.entries()) {
-    await evaluate(`document.querySelectorAll("#catalog button")[${index}].click()`);
+    await evaluate(`document.querySelectorAll("#catalog .entry")[${index}].querySelector("button").click()`);
     if (index === 0) {
       // Lab asks before installing; "Don't ask again" skips the question afterwards.
       await retry(() => evaluate('document.querySelector("#install-confirm").open'));
@@ -629,13 +667,50 @@ try {
       await evaluate('delete window.failBlock; document.querySelector("#catalog button").click()');
     } else assert.equal(await evaluate('document.querySelector("#install-confirm").open'), false);
     await retry(() => evaluate(`document.querySelector("#app-progress").textContent.startsWith(${JSON.stringify(app.name + " installed")})`));
-    const cwa = await readFile("simulator/web/apps/"+app.file);
+    const cwa = packages.get("/apps/"+app.file);
     assert.deepEqual(await evaluate("installed"), [...cwa]);
+    assert.deepEqual(await evaluate(`[...document.querySelectorAll("#catalog .entry")[${index}].querySelectorAll("button")].map(b => b.textContent)`), ["Uninstall"]);
+  }
+  await labShot("installed");
+  // Exercise an older, newer and invalid header on the same connection.
+  for (const [i, version] of ["0.9.0", "9.9.9", null].entries()) {
+    const header = Buffer.from(packages.get("/apps/"+catalog[i].file)).subarray(0,64);
+    if (version) {
+      header.fill(0,48,56);
+      header.write(version,48);
+      header.writeUInt32LE(crc32(header.subarray(0,60)),60);
+    } else header[60] ^= 1;
+    await evaluate(`headers[${i}] = ${JSON.stringify([...header])}`);
   }
   await evaluate(`document.querySelector('a[href="#create"]').click(); document.querySelector("#send-app").click()`);
   await retry(() => evaluate('document.querySelector("#result").textContent.includes("Channel Scout installed")'));
   assert.equal(await evaluate("String.fromCharCode(...installed.slice(32,45))"),"Channel Scout");
-  assert.equal(await evaluate('document.querySelector("#send-app").textContent'),"Update");
+  assert.equal(await evaluate('document.querySelector("#send-app").textContent'),"Replace");
+  await evaluate(`document.querySelector('a[href="#apps"]').click()`);
+  const actions = '[...document.querySelectorAll("#catalog .entry")].map(row => [...row.querySelectorAll("button")].map(b => b.textContent))';
+  assert.deepEqual((await evaluate(actions)).slice(0,3), [["Uninstall","Update"],["Uninstall"],["Uninstall"]]);
+  assert.match(await evaluate('document.querySelector("#catalog .entry").textContent'), /Installed 0.9.0 → /);
+  await labShot("updates");
+  await send("Emulation.setDeviceMetricsOverride", {width:360, height:800, deviceScaleFactor:1, mobile:true});
+  assert.equal(await evaluate("document.documentElement.scrollWidth <= 360"), true);
+  await labShot("updates-mobile");
+  await send("Emulation.setDeviceMetricsOverride", {width:1280, height:880, deviceScaleFactor:1, mobile:false});
+  await evaluate('document.querySelector("#catalog button.action").click()');
+  await retry(() => evaluate('!document.querySelector("#catalog button.action") && !document.querySelector("#catalog .uninstall").disabled'));
+  assert.deepEqual((await evaluate(actions))[0], ["Uninstall"]);
+  await evaluate('window.confirm = () => false; document.querySelector("#catalog .uninstall").click()');
+  assert.equal(await evaluate("window.removed"), undefined);
+  await evaluate('window.confirm = () => true; document.querySelector("#catalog .uninstall").click()');
+  await retry(() => evaluate('document.querySelector("#catalog button").textContent === "Install"'));
+  assert.deepEqual((await evaluate("removed")).slice(0,17), [0, ...Buffer.from(catalog[0].name.padEnd(16,"\0"))]);
+  await loadLocal(sample);
+  await evaluate('window.confirm = () => false; document.querySelector("#local-install").click()');
+  assert.equal(await evaluate('loaded.length'),3);
+  await evaluate('window.confirm = () => true; document.querySelector("#local-install").click()');
+  await retry(() => evaluate('loaded.length === 4 && !document.querySelector("#local-install").disabled'));
+  assert.deepEqual(await evaluate("installed"),[...sample]);
+  await evaluate('document.querySelector("#local-clear").click()');
+  assert.ok(await evaluate('document.querySelector("#local-install").disabled'));
   await evaluate('document.querySelector("#connect").click()');
   await retry(() => evaluate('!document.body.classList.contains("live") && !document.querySelector("#connect").disabled'));
   assert.equal(await evaluate('sessionStorage.getItem("clearwave.lab.cable")'), null);
@@ -674,6 +749,30 @@ try {
   await evaluate('location.href="/"');
   await retry(() => evaluate('document.querySelector("#sim-status")?.dataset.ready === "true"'));
   if (!preview) {
+    // A virtual stock radio: its own map, the stock caution, and a named refusal
+    // for a stock version whose map has not been checked.
+    await evaluate('location.href = "flasher.html?virtual=7.00.11"');
+    await retry(() => evaluate('document.querySelector("#demo") !== null && document.readyState === "complete"'));
+    await evaluate('document.querySelector("#demo").click()');
+    await evaluate('document.querySelector("#read-backup").click()');
+    for (let i = 0; i < 120 && await evaluate('document.querySelector("#download-backup").disabled'); i++) await delay(500);
+    assert.match(await evaluate('document.querySelector("#backup-state").textContent'), /Found Quansheng stock 7\.00\.11/);
+    assert.equal(await evaluate('document.querySelector("#fresh-note").hidden'), false);
+    assert.equal(await evaluate('document.querySelector("#download-calibration").disabled'), false);
+    // A stock version not seen before: accepted once its memory matches the stock map.
+    await evaluate('location.href = "flasher.html?virtual=7.00.16"');
+    await retry(() => evaluate('document.querySelector("#demo") !== null && document.readyState === "complete"'));
+    await evaluate('document.querySelector("#demo").click()');
+    await evaluate('document.querySelector("#read-backup").click()');
+    for (let i = 0; i < 120 && await evaluate('document.querySelector("#download-backup").disabled'); i++) await delay(500);
+    assert.match(await evaluate('document.querySelector("#backup-state").textContent'), /Found Quansheng stock 7\.00\.16\. Its memory matched/);
+    await evaluate('location.href = "flasher.html?virtual=K5%20v2.1.27"');
+    await retry(() => evaluate('document.querySelector("#demo") !== null && document.readyState === "complete"'));
+    await evaluate('document.querySelector("#demo").click()');
+    await evaluate('document.querySelector("#read-backup").click()');
+    await retry(() => evaluate('document.querySelector("#backup-state").textContent.includes(\'"K5 v2.1.27"\')'));
+    assert.equal(await evaluate('document.querySelector("#older").open && document.querySelector("#fresh-note").hidden'), true);
+    assert.equal(await evaluate('document.querySelector("#download-backup").disabled'), true);
     // The updater, end to end against the virtual radio.
     await evaluate('location.href = "flasher.html"');
     await retry(() => evaluate('document.querySelector("#demo") !== null && document.readyState === "complete"'));
@@ -690,20 +789,8 @@ try {
     await retry(() => evaluate('!document.querySelector("#backup-next").disabled'));
     await evaluate('document.querySelector("#backup-next").click()');
     await retry(() => evaluate('!document.querySelector("#firmware-next").disabled'));
-    // Every published release is offered; an older one is checked against its
-    // own manifest and shows a warning.
-    const history = await evaluate('fetch("firmware/releases.json").then(r => r.ok ? r.json() : null)');
-    if (history?.releases.length > 1) {
-      assert.equal(await evaluate('document.querySelector("#version-pick").hidden'), false);
-      assert.equal(await evaluate('document.querySelectorAll("#version option").length'), history.releases.length);
-      const older = history.releases.find(r => !r.current);
-      await evaluate(`{ const s = document.querySelector("#version"); s.value = ${JSON.stringify(older.tag)}; s.dispatchEvent(new Event("change")); }`);
-      await retry(() => evaluate(`document.querySelector("#firmware-detail").textContent.includes(${JSON.stringify(older.version)}) && !document.querySelector("#firmware-next").disabled`));
-      assert.equal(await evaluate('document.querySelector("#version-warning").hidden'), false);
-      assert.equal(await evaluate('document.querySelector("#notes-version").textContent'), older.version);
-      await evaluate('{ const s = document.querySelector("#version"); s.value = ""; s.dispatchEvent(new Event("change")); }');
-      await retry(() => evaluate('document.querySelector("#version-warning").hidden && !document.querySelector("#firmware-next").disabled'));
-    }
+    assert.equal(await evaluate('document.querySelector("#version-pick")'), null);
+    assert.equal(await evaluate('document.querySelector("input[value=rx]").checked'), true);
     // Choose the transmit build: it adds its own acknowledgement.
     await evaluate('document.querySelector("input[name=build][value=tx]").click()');
     await retry(() => evaluate('document.querySelector("#firmware-detail").textContent.includes("Transmit") && !document.querySelector("#firmware-next").disabled'));
@@ -791,14 +878,14 @@ try {
   assert.deepEqual(await evaluate('[...document.querySelectorAll("header nav a")].map((a) => a.textContent)'),
     navigation);
   if (preview) {
-    console.log("Chromium verified Lab, virtual serial, the simulator, FM presets and seek, phone layout, documentation and absence of an unreviewed installer.");
+    console.log("Chromium verified Lab, virtual serial, the simulator, private app testing, phone layout, documentation and absence of an unreviewed installer.");
   } else {
     await evaluate('location.href = "flasher.html"');
     await retry(() => evaluate('document.querySelector("#demo") !== null && document.readyState === "complete"'));
     assert.equal(await evaluate('document.documentElement.scrollWidth <= 360'), true, "The installer must fit a phone");
     assert.deepEqual(await evaluate('[...document.querySelectorAll("header nav a")].map((a) => a.textContent)'),
       navigation);
-    console.log("Chromium verified the shared 128×64 radio and controls snapshots at the 1.6 : 1 screen shape, keypad, keyboard, RF sliders, scanning, apps, reset, five shortcuts, generated documentation, the installer against a virtual radio, and mobile layout.");
+    console.log("Chromium verified the shared 128×64 radio and controls snapshots at the 1.6 : 1 screen shape, keypad, keyboard, RF sliders, scanning, apps, reset, six shortcuts, generated documentation, the installer against a virtual radio, and mobile layout.");
   }
 } finally {
   socket?.close();

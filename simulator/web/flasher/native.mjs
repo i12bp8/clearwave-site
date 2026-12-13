@@ -1,68 +1,34 @@
 // SPDX-License-Identifier: Apache-2.0
 // The ClearWave installer page. One step is visible at a time; every write is an
 // explicit button press, and a failure stops and explains instead of retrying.
-import { Radio } from "./radio.mjs";
+import { LAYOUTS, Radio } from "./radio.mjs";
 import { ImageError, prepare, sha256 } from "./firmware.mjs";
 import { openSerial, webSerialAvailable } from "./serial.mjs";
 import { SimRadio } from "./sim-radio.mjs";
-import { releaseDate, renderNotes } from "./notes.mjs";
+import { renderNotes } from "./notes.mjs";
 
 const $ = (id) => document.getElementById(id);
 const STEPS = ["connect", "backup", "firmware", "install", "done"];
 
 // The approved release: size, pages and SHA-256 come from release.json, written by
 // tools/approve_release.py after the full test suite passes on that exact image.
-// The site also serves every published release under firmware/<tag>/, listed
-// with its release notes in firmware/releases.json. The newest is the default.
 let release = null;
-let releaseTag = "";
-let releases = null;
 let digest = "";
-const TAG = /^v\d+\.\d+\.\d+(-beta\.\d+)?$/;
-const folder = () => releaseTag ? `firmware/${releaseTag}/` : "firmware/";
-
-async function loadReleases() {
-  if (releases) return releases;
-  try {
-    const response = await fetch("firmware/releases.json", { cache: "no-store" });
-    releases = response.ok ? ((await response.json()).releases ?? []).filter(item => TAG.test(item.tag)) : [];
-  } catch { releases = []; }
-  const pick = $("version");
-  pick.replaceChildren(...releases.map(item => {
-    const option = document.createElement("option");
-    option.value = item.current ? "" : item.tag;
-    const date = releaseDate(item.published);
-    option.textContent = item.version + (item.current ? " · Latest" : "") + (date ? " · " + date : "");
-    return option;
-  }));
-  const wanted = new URLSearchParams(location.search).get("version");
-  if (releases.some(item => item.tag === wanted && !item.current)) pick.value = wanted;
-  $("version-pick").hidden = releases.length < 2;
-  return releases;
-}
 
 async function loadRelease() {
-  await loadReleases();
-  const tag = $("version").value;
-  if (tag && !TAG.test(tag)) throw new ImageError("Unknown release.");
-  if (release && tag === releaseTag) return release;
-  const response = await fetch((tag ? `firmware/${tag}/` : "firmware/") + "release.json", { cache: "no-store" });
+  if (release) return release;
+  const response = await fetch("firmware/release.json", { cache: "no-store" });
   if (!response.ok) throw new ImageError("No approved release in this build.");
-  const next = await response.json();
-  if (tag && next.version !== tag.slice(1)) throw new ImageError("The release does not match the chosen version.");
-  release = next;
-  releaseTag = tag;
+  release = await response.json();
   digest = release.sha256;
   for (const node of document.querySelectorAll("[data-release]")) {
     const value = release[node.dataset.release];
     node.textContent = typeof value === "number" ? value.toLocaleString("en") : value;
   }
-  const item = releases.find(entry => tag ? entry.tag === tag : entry.current);
-  $("version-warning").hidden = !tag;
-  $("version-notes").hidden = !item?.notes;
+  $("version-notes").hidden = !release.notes;
   $("notes-version").textContent = release.version;
-  $("notes").replaceChildren(...renderNotes(item?.notes));
-  if (item?.url?.startsWith("https://github.com/")) $("release-link").href = item.url;
+  $("notes").replaceChildren(...renderNotes(release.notes));
+  $("release-link").href = "https://github.com/i12bp8/clearwave-firmware/releases/tag/v" + encodeURIComponent(release.version);
   return release;
 }
 let attempted = false;
@@ -96,7 +62,7 @@ function show(step) {
 const ADVICE = {
   disconnected: "Check that the cable is fully seated in the radio, then connect again.",
   timeout: "Make sure the radio is on and the cable is pushed fully into the side port. If its firmware cannot answer over the cable, use a backup you saved earlier (below).",
-  unsupported: "This firmware cannot export a compatible backup. Use a checked backup from this radio, or stop here.",
+  unsupported: "This firmware version cannot export a compatible backup yet. Use a checked backup from this radio, or stop here.",
   bootloader: "Switch the radio off, then on again without holding any key.",
   "no-bootloader": "Switch off, hold PTT, switch on, release PTT. The screen should stay blank with the flashlight on.",
   "bootloader-version": "This radio does not have the UV-K5 V3 bootloader. Nothing was written.",
@@ -126,7 +92,9 @@ async function connect(demo) {
   $("demo").disabled = $("update").disabled = true;
   try {
     if (demo) {
-      state.sim = new SimRadio({ noticeMs: 20 });
+      // ?virtual=<firmware name> plays another firmware, for example stock 7.00.11.
+      const firmware = new URLSearchParams(location.search).get("virtual") || undefined;
+      state.sim = new SimRadio({ noticeMs: 20, firmware });
       state.transport = state.sim;
     } else {
       state.transport = await openSerial();
@@ -145,10 +113,12 @@ async function connect(demo) {
     $("download-backup").disabled = true;
     $("read-backup").disabled = false;
     $("backup-files").value = "";
-    $("older").open = false;
+    $("older").open = !demo;
+    $("fresh-note").hidden = true;
+    $("download-calibration").disabled = true;
     $("backup-state").textContent = demo
       ? "Virtual radio: the backup holds synthetic data only."
-      : "Switch the radio on normally, then read the backup.";
+      : "Load a current saved backup below, or read from a radio that is safe to switch on in receive mode.";
     show("backup");
   } catch (error) {
     if (error.name === "NotFoundError") return startOver(); // the port picker was closed
@@ -166,31 +136,37 @@ async function readBackup() {
   $("backup-state").textContent = "Reading… keep the radio on.";
   try {
     state.backup = await state.radio.backup((f) => bar("backup-bar", f));
+    const checked = state.backup.identity.unchecked ? " Its memory matched the stock layout, checked on this radio's own channels." : "";
     $("backup-state").textContent =
-      "Radio found. Calibration read twice and matched. Now download the backup to continue.";
+      `Found ${state.backup.identity.name}.${checked} Calibration read twice and matched. Now download the backup to continue.`;
+    $("fresh-note").hidden = false;
+    $("download-calibration").disabled = false;
     $("download-backup").disabled = false;
   } catch (error) {
     $("read-backup").disabled = false;
     if (["timeout", "unsupported"].includes(error.code)) {
       $("older").open = true;
-      $("backup-state").textContent = ADVICE[error.code];
+      // Name what the radio reported: it is what an owner needs to ask for help.
+      $("backup-state").textContent = (error.code === "unsupported" ? error.message + " " : "") + ADVICE[error.code];
     } else fail(error);
   }
 }
 
 async function downloadBackup() {
-  const { identity, calibration, configuration, bootLogo } = state.backup;
+  const { identity, layout, calibration, configuration, bootLogo } = state.backup;
+  const map = Object.values(LAYOUTS).find((entry) => entry.id === layout);
   const regions = {};
-  for (const [name, offset, bytes] of [
-    ["calibration", 0xb000, calibration], ["configuration", 0x0000, configuration], ["bootLogo", 0xc000, bootLogo],
-  ]) {
-    regions[name] = { logicalOffset: offset, bytes: bytes.length, sha256: await sha256(bytes), base64: base64(bytes) };
+  for (const [name, bytes] of [["calibration", calibration], ["configuration", configuration], ["bootLogo", bootLogo]]) {
+    regions[name] = { logicalOffset: map[name][0], bytes: bytes.length, sha256: await sha256(bytes), base64: base64(bytes) };
   }
   const file = {
     format: "clearwave-backup/1",
     created: new Date().toISOString(),
     firmware: identity.firmware,
-    note: "Logical Fusion v7.0.0 regions. Calibration was read twice and matched.",
+    layout,
+    note: layout === LAYOUTS.stock.id
+      ? "Logical regions of Quansheng stock 7.x (original UV-K5 map). Calibration was read twice and matched."
+      : "Logical Fusion v7.0.0 regions. Calibration was read twice and matched.",
     regions,
   };
   const link = document.createElement("a");
@@ -203,17 +179,32 @@ async function downloadBackup() {
   $("backup-next").disabled = false;
 }
 
+/** The 512 calibration bytes alone, as UV Studio saves and restores them. */
+function downloadCalibration() {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([state.backup.calibration], { type: "application/octet-stream" }));
+  link.download = "calibration.dat";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+}
+
 /** A backup saved earlier: the JSON above, or the backup tool's four .bin files. */
 async function loadBackupFiles() {
   state.backupSaved = false;
   $("backup-next").disabled = true;
   const files = [...$("backup-files").files];
+  $("fresh-note").hidden = true;
+  $("download-calibration").disabled = true;
   try {
-    let calibration, configuration, bootLogo;
+    let calibration, configuration, bootLogo, layout = LAYOUTS.fusion.id, map;
     const json = files.find((f) => f.name.endsWith(".json"));
     if (json) {
       const data = JSON.parse(await json.text());
       if (data.format !== "clearwave-backup/1") throw new Error("Not a ClearWave backup file.");
+      // Files from before stock support carry no layout and are Fusion's.
+      layout = data.layout ?? LAYOUTS.fusion.id;
+      map = Object.values(LAYOUTS).find((entry) => entry.id === layout);
+      if (!map) throw new Error("This backup uses an unknown memory layout.");
       const region = async (name, length) => {
         const r = data.regions?.[name];
         const bytes = unbase64(r?.base64 ?? "");
@@ -221,7 +212,10 @@ async function loadBackupFiles() {
         return bytes;
       };
       calibration = await region("calibration", 512);
-      configuration = await region("configuration", 0xb000);
+      for (const name of ["calibration", "configuration", "bootLogo"]) {
+        if (data.regions?.[name]?.logicalOffset !== map[name][0]) throw new Error(`The ${name} in the backup is at the wrong address.`);
+      }
+      configuration = await region("configuration", map.configuration[1] - map.configuration[0]);
       bootLogo = await region("bootLogo", 0x1000);
     } else {
       const bin = async (name, length) => {
@@ -238,7 +232,12 @@ async function loadBackupFiles() {
       bootLogo = await bin("boot-logo-sector.bin", 0x1000);
     }
     if (new Set(calibration).size <= 1) throw new Error("The calibration in this backup is blank.");
-    state.backup = { identity: { name: "Saved backup", firmware: "file" }, calibration, configuration, bootLogo };
+    state.backup = {
+      identity: { name: "Saved backup", firmware: "file", layout: layout === LAYOUTS.stock.id ? "stock" : "fusion" },
+      layout, calibration, configuration, bootLogo,
+    };
+    $("fresh-note").hidden = false;
+    $("download-calibration").disabled = false;
     $("backup-state").textContent = "Backup file checked: configuration, calibration and logo are complete.";
     updateFileBackup();
   } catch (error) {
@@ -277,7 +276,7 @@ async function checkImage() {
       const value = entry[node.dataset.release] ?? release[node.dataset.release];
       node.textContent = typeof value === "number" ? value.toLocaleString("en") : value;
     }
-    const response = await fetch(folder() + file, { cache: "no-store" });
+    const response = await fetch("firmware/" + file, { cache: "no-store" });
     if (check !== imageCheck) return;
     if (!response.ok) throw new ImageError("Native build unavailable.");
     const image = await prepare(new Uint8Array(await response.arrayBuffer()), { sha256: digest });
@@ -383,6 +382,7 @@ $("demo").addEventListener("click", () => connect(true));
 $("update").addEventListener("click", () => connect(false));
 $("read-backup").addEventListener("click", readBackup);
 $("download-backup").addEventListener("click", downloadBackup);
+$("download-calibration").addEventListener("click", downloadCalibration);
 $("backup-files").addEventListener("change", loadBackupFiles);
 $("same-unit").addEventListener("change", updateFileBackup);
 async function checkLocal() {
@@ -396,7 +396,7 @@ async function checkLocal() {
 checkLocal();
 $("backup-next").addEventListener("click", checkImage);
 for (const choice of document.querySelectorAll('input[name="build"]')) choice.addEventListener("change", checkImage);
-$("version").addEventListener("change", checkImage);
+
 $("firmware-next").addEventListener("click", prepareSummary);
 for (const box of document.querySelectorAll(".ack")) {
   box.addEventListener("change", countChecks);

@@ -9,5 +9,5 @@ __pycache__/
 /firmware-source/
 /apps-source/
 /.venv/
-/simulator/web/apps/
+/simulator/web/apps/*.cwa
 /simulator/web/screens/

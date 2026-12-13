@@ -29,9 +29,9 @@ done
 mkdir -p "$output/lab"
 cp simulator/web/lab/{index.html,lab.css,lab.mjs,viewer.mjs,studio.mjs} "$output/lab/"
 cp simulator/web/flasher/{serial,protocol,notes}.mjs "$output/lab/"
-# Installable apps (tools/build_apps.sh packages them and writes the catalog).
+# Only the exact packages approved after private testing can reach Lab.
 mkdir -p "$output/apps"
-cp simulator/web/apps/{catalog,runtime}.json simulator/web/apps/*.cwa "$output/apps/"
+python3 tools/app_release.py --stage "$output/apps"
 python3 tools/sdk_archive.py "$output/apps/clearwave-sdk.zip"
 # Only stage the exact candidate reviewed for the current installer.
 release=simulator/web/firmware/release.json

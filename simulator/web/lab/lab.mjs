@@ -2,8 +2,7 @@
 import { paintLcd, fromPages } from "/lcd-paint.mjs";
 import { openSerial, webSerialAvailable, PORT_FILTERS } from "./serial.mjs";
 import { encode, Decoder, MSG, deviceInfoRequest, cString } from "./protocol.mjs";
-import { releaseDate, renderNotes } from "./notes.mjs";
-import { compile, examples, pack, hash, validPackage } from "./studio.mjs";
+import { compile, examples, previewOnly, morseCode, readMorse, pack, hash, validPackage, installedVersion, newerVersion } from "./studio.mjs";
 import { Viewer } from "./viewer.mjs";
 
 const $ = id => document.getElementById(id);
@@ -13,6 +12,7 @@ const panels = [...document.querySelectorAll(".tools section")];
 const nav = [...document.querySelectorAll(".tabs a")];
 let wasm, cable, viewer, ping, deadline, writing = false;
 
+let localOnly = false;
 let running = false, frameTimer, key = 0, inventory, slotMap = null;
 const display = $("preview-lcd");
 function navigate() {
@@ -48,8 +48,8 @@ function remoteState() {
   document.querySelector(".monitor").hidden = !remote || !cable;
   document.querySelector(".workspace").classList.toggle("wide", !remote);
   $("send-app").hidden = !live;
-  $("send-app").disabled = !live || installing || !canInstall($("project").value.trim());
-  $("send-app").textContent = inventory?.names.includes($("project").value.trim()) ? "Update" : "Install";
+  $("send-app").disabled = localOnly || !live || installing || !canInstall($("project").value.trim());
+  $("send-app").textContent = inventory?.names.includes($("project").value.trim()) ? "Replace" : "Install";
   if (remote && cable) draw();
   $("controls").disabled = !live;
 }
@@ -145,6 +145,9 @@ async function disconnect(message, refresh = false) {
   inventory = null;
   slotMap = null;
   leftoverNote = "";
+  removal = null;
+  $("app-progress").hidden = true;
+  $("remove-hint").textContent = "Remove deletes an app and its settings from the radio.";
   catalog();
   remoteState();
   tell(message);
@@ -249,7 +252,8 @@ async function connect(port = null) {
       if (who.mode !== "gone") { history.pushState(null, "", "#firmware"); navigate(); }
       return;
     }
-    $("source").textContent = who.firmware + " · connecting display";
+    stockStorage = who.firmware === "ClearWave s1";
+    $("source").textContent = (stockStorage ? "ClearWave · stock storage" : who.firmware) + " · connecting display";
     tell("Waiting for the radio display…");
     draw();
     catalog();
@@ -306,6 +310,45 @@ $("capture").onclick = () => canvas.toBlob(blob => { if (blob) download(blob, "c
 
 // ---- Radio apps: site-hosted packages installed over the cable ----------
 let apps = null;
+let localPackage = null;
+let selection = 0;
+function localState() {
+  $("local-clear").hidden = !localPackage;
+  $("local-install").disabled = !localPackage || !viewer?.ready || !cable || installing || !canInstall(localPackage.name);
+  $("local-install").textContent = localPackage && inventory?.names.includes(localPackage.name)
+    ? "Replace for testing" : "Install for testing";
+}
+$("choose-package").onclick = () => $("local-file").click();
+$("local-clear").onclick = () => {
+  selection++;
+  localPackage = null;
+  $("local-info").textContent = "";
+  localState();
+};
+$("local-file").onchange = async () => {
+  const file = $("local-file").files[0];
+  $("local-file").value = "";
+  if (!file) return;
+  const id = ++selection;
+  localPackage = null;
+  localState();
+  try {
+    if (file.size > 8156) throw Error();
+    const data = new Uint8Array(await file.arrayBuffer());
+    const name = cString(data.subarray(32,48));
+    if (!validPackage(data,name)) throw Error();
+    const sha256 = await hash(data);
+    if (id !== selection) return;
+    localPackage = { name, size: data.length, sha256, data };
+    $("local-info").textContent = [name, cString(data.subarray(48,56)), data.length + " bytes", "SHA-256 " + sha256].join(" · ");
+    localState();
+  } catch {
+    if (id === selection) $("local-info").textContent = "Invalid app package. Nothing was sent.";
+  }
+};
+$("local-install").onclick = () => {
+  if (localPackage) installApp(localPackage, localPackage.data, true);
+};
 let installing = false;
 const APP_STATUS = {
   1: "The radio is busy or its keys are locked. Finish on the radio and try again.",
@@ -363,6 +406,17 @@ async function readSlots(session) {
         slots.push({ slot: slots.length, kind: data[at], raw, name: cString(raw) });
       }
     }
+    // Older radios may not implement slot reads. Keep their slot map usable
+    // and avoid a timeout for every app when the first request goes unanswered.
+    for (const entry of slots) {
+      if (entry.kind !== KIND.CLEARWAVE) continue;
+      const data = await exchange(encode(0x7c19, Uint8Array.of(entry.slot, 0, 0)), 0x7c99, 1500);
+      if (session !== cable) return;
+      if (!data) break;
+      if (data.length === 131 && data[0] === entry.slot && !data[1] && !data[2]) {
+        entry.version = installedVersion(data.subarray(3), entry.raw);
+      }
+    }
     slotMap = slots;
   } catch {
     if (cable === session) slotMap = null;
@@ -380,14 +434,16 @@ let removal = null;
 async function removeApp(entry) {
   if (!cable || !viewer?.ready || installing) return;
   await linkReady;
+  if (!cable || !viewer?.ready || installing || !slotMap?.includes(entry)) return;
   if (!confirm(`Delete ${entry.name || "this app"} from the radio? This erases the app and its settings and cannot be undone.`)) return;
   const session = cable;
   const progress = $("app-progress");
   const say = text => {
-    removal = { slot: entry.slot, text };
+    removal = { entry, text };
     progress.hidden = false;
     progress.textContent = text;
-    slotRows();
+    localState();
+  slotRows();
   };
   say("Asking the radio…");
   installing = true;
@@ -396,7 +452,7 @@ async function removeApp(entry) {
   const link = listen();
   try {
     const offered = await link.ask(encode(0x7c14, Uint8Array.of(entry.slot, ...entry.raw)), 0x7c95, 3000);
-    if (!offered) return say("The radio did not answer. This needs ClearWave 0.1.0-beta.3 or newer.");
+    if (!offered) return say("The radio did not answer. Check that ClearWave is running and reconnect.");
     if (offered[0] !== 0) return say(REMOVE_STATUS[offered[0]] ?? "The radio refused the removal.");
     say(`Deleting ${entry.name}…`);
     const answer = await link.next(0x7c97, 20000);
@@ -404,7 +460,7 @@ async function removeApp(entry) {
     if (answer[0] !== 9) return say(REMOVE_STATUS[answer[0]] ?? "The radio did not remove the app.");
     if (session === cable) await readInventory();
     say(`${entry.name} removed. Its slot is free for a new app.`);
-    $("remove-hint").textContent = `${entry.name} removed. Its slot is free for a new app.`;
+    $("remove-hint").textContent = progress.textContent;
   } catch {
     say("Removal stopped. Check the radio for the result.");
   } finally {
@@ -420,6 +476,9 @@ async function removeApp(entry) {
 // step; installed ClearWave apps are kept. The counts must still match on the
 // radio, which erases nothing else.
 let leftoverNote = "";
+// ClearWave on Quansheng stock storage ("ClearWave s1"): its app slots hold
+// the stock firmware's voice prompts.
+let stockStorage = false;
 async function freeSlots(fusion, other) {
   if (!cable || !viewer?.ready || installing) return;
   await linkReady;
@@ -432,7 +491,7 @@ async function freeSlots(fusion, other) {
   try {
     say("Asking the radio…");
     const offered = await link.ask(encode(0x7c18, Uint8Array.of(fusion, other)), 0x7c95, 3000);
-    if (!offered) return say("The radio did not answer. This needs ClearWave 0.1.0-beta.5 or newer.");
+    if (!offered) return say("The radio did not answer. Check that ClearWave is running and reconnect.");
     if (offered[0] !== 0) return say(REMOVE_STATUS[offered[0]] ?? "The radio refused.");
     say(`Freeing ${fusion + other} slots… Keep the cable connected.`);
     const answer = await link.next(0x7c97, 120000);
@@ -465,7 +524,7 @@ async function saveSlots() {
       for (let offset = 0; offset < 8192; offset += 128) {
         if (cable !== session) return say("Radio disconnected. No copy was saved.");
         const data = await exchange(encode(0x7c19, Uint8Array.of(slot, offset & 255, offset >> 8)), 0x7c99, 2000);
-        if (!data) return say("The radio did not answer. This needs ClearWave 0.1.0-beta.5 or newer. Nothing was changed.");
+        if (!data) return say("The radio did not answer. Check that ClearWave is running and reconnect. Nothing was changed.");
         if (data.length !== 131 || data[0] !== slot || (data[1] | data[2] << 8) !== offset) return say("The radio could not read a slot. No copy was saved.");
         image.set(data.subarray(3), slot * 8192 + offset);
       }
@@ -501,8 +560,11 @@ function slotRows() {
   $("leftover-copy").disabled = !cable || !viewer?.ready || installing;
   if (taken) {
     const parts = [leftovers && `${leftovers} app${leftovers === 1 ? "" : "s"} from the firmware this radio ran before`,
-      unknown && `${unknown} slot${unknown === 1 ? "" : "s"} of data ClearWave does not recognize`].filter(Boolean);
-    $("leftover-text").textContent = `${parts.join(" and ")} take up app space. Free ${taken === 1 ? "it" : "them"} so you can install up to 64 ClearWave apps? ClearWave apps already installed are kept. This cannot be undone.`;
+      unknown && (stockStorage
+        ? `${unknown} slot${unknown === 1 ? "" : "s"} of the stock firmware's voice prompts`
+        : `${unknown} slot${unknown === 1 ? "" : "s"} of data ClearWave does not recognize`)].filter(Boolean);
+    $("leftover-text").textContent = `${parts.join(" and ")} take up app space. Free ${taken === 1 ? "it" : "them"} so you can install up to 64 ClearWave apps? ClearWave apps already installed are kept. This cannot be undone.` +
+      (stockStorage && unknown ? " ClearWave does not use voice prompts. Save a copy first if you may return to stock firmware." : "");
     $("leftover-delete").textContent = `Free ${taken} slot${taken === 1 ? "" : "s"}`;
     $("leftover-delete").disabled = !cable || !viewer?.ready || installing;
     $("leftover-delete").onclick = () => freeSlots(leftovers, unknown);
@@ -530,7 +592,7 @@ function slotRows() {
     b.title = "Asks the radio first. Erases the app and its settings.";
     b.onclick = () => removeApp(entry);
     li.append(label, b);
-    if (removal?.slot === entry.slot) {
+    if (removal?.entry === entry) {
       const status = document.createElement("p");
       status.className = "row-status";
       status.setAttribute("role", "status");
@@ -559,6 +621,67 @@ function protectedRows() {
   return [li];
 }
 
+function githubLink(url, label) {
+  const link = document.createElement("a");
+  link.href = url;
+  link.textContent = label;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  return link;
+}
+
+function appButton(label, app, run) {
+  const button = document.createElement("button");
+  button.textContent = label;
+  button.setAttribute("aria-label", label + " " + app.name);
+  button.disabled = !cable || !viewer?.ready || installing;
+  button.onclick = run;
+  return button;
+}
+
+$("find-app").oninput = $("category").onchange = catalog;
+function appScreen(app) {
+  if (typeof app.screen !== "string" || !/^[A-Za-z0-9+/]{1366}==$/.test(app.screen)) return null;
+  const bytes = atob(app.screen);
+  const lcd = document.createElement("canvas");
+  lcd.className = "app-screen";
+  lcd.setAttribute("role", "img");
+  lcd.setAttribute("aria-label", app.name + " on an emulated radio");
+  lcd.width = 256;
+  lcd.height = 160;
+  return {lcd, draw: () => paintLcd(lcd, (x,y) => bytes.charCodeAt(y*16 + (x >> 3)) & (128 >> (x & 7)),
+    {paper:"#fbe1b7", ink:"#32281c"})};
+}
+
+// Group alternatives on one line. An arrow means press in order.
+const expandedGuides = new Map();
+function buttonGuide(app, single) {
+  const panel = document.createElement("details");
+  panel.className = "button-guide";
+  panel.open = expandedGuides.get(app.sha256) ?? single;
+  panel.addEventListener("toggle", () => expandedGuides.set(app.sha256, panel.open));
+  const summary = document.createElement("summary");
+  summary.textContent = "Button guide";
+  const list = document.createElement("dl");
+  for (const {keys, action, sequence} of app.buttons) {
+    const row = document.createElement("div");
+    const names = document.createElement("dt");
+    for (const key of keys) {
+      if (names.childElementCount) names.append(sequence ? " → " : " / ");
+      const cap = document.createElement("kbd");
+      cap.textContent = key;
+      cap.dataset.key = key;
+      names.append(cap);
+    }
+    const description = document.createElement("dd");
+    description.textContent = action;
+    row.append(names, description);
+    list.append(row);
+  }
+  panel.append(summary, list);
+  return panel;
+}
+
 async function catalog() {
   const protectedSlots = inventory ? 64 - inventory.limit : 0;
   $("slots").textContent = !inventory ? "Up to 64 apps"
@@ -570,6 +693,7 @@ async function catalog() {
     : inventory.names.length >= inventory.limit ? "No free slots. Installed apps can still be updated."
     : protectedSlots ? protectedSlots + (protectedSlots === 1 ? " slot holds" : " slots hold") + " other data and stays untouched"
     : "Protected slots stay untouched";
+  localState();
   slotRows();
   const root = $("catalog");
   if (!apps) {
@@ -579,35 +703,71 @@ async function catalog() {
     } catch { apps = []; }
   }
   root.replaceChildren();
+  $("find-app").closest(".browse").hidden = apps.length < 2;
   if (!apps.length) {
     const p = document.createElement("p");
     p.className = "note";
     p.textContent = "No apps are published yet.";
     return root.append(p);
   }
-  for (const app of apps) {
+  const query = $("find-app").value.trim().toLowerCase();
+  const group = $("category").value;
+  const visible = apps.filter(app => {
+    const matchesGroup = !group || (group === "Installed" ? inventory?.names.includes(app.name) : app.category === group);
+    return matchesGroup && [app.name, app.description, "@"+app.github, app.controls, ...(app.buttons ?? []).map(b => [...b.keys, b.action].join(" "))].join(" ").toLowerCase().includes(query);
+  });
+  $("matches").textContent = visible.length + (visible.length === 1 ? " RX app" : " RX apps");
+  if (!visible.length) {
+    root.textContent = group === "Installed" && !inventory ? "Connect your radio to see installed apps." : "No matches. Try another category or search.";
+  }
+  for (const app of visible) {
     const entry = document.createElement("div");
     entry.className = "entry";
     const title = document.createElement("div");
     title.textContent = app.name;
+    if (typeof app.github === "string" && app.github.length <= 39 && /^[a-zA-Z0-9](?:-?[a-zA-Z0-9])*$/.test(app.github)) {
+      const author = githubLink("https://github.com/" + app.github, "@" + app.github);
+      author.className = "app-author";
+      title.append(author);
+    }
+    // A previous-firmware app with the same title must never be the target.
+    const matches = slotMap?.filter(s => s.kind === KIND.CLEARWAVE && s.name === app.name) ?? [];
+    const slot = matches.length === 1 ? matches[0] : null;
+    const installed = matches.length > 0 || inventory?.names.includes(app.name);
+    const update = newerVersion(app.version, slot?.version);
+    const version = !installed ? app.version : !slot?.version ? "Installed · version unknown"
+      : "Installed " + slot.version + (update ? " → " + app.version : "");
     const caption = document.createElement("small");
-    caption.textContent = `${app.description} · ${app.version} · ${(app.size / 1024).toFixed(1)} KB`;
+    caption.textContent = app.description;
+    const details = document.createElement("small");
+    details.textContent = `${version} · ${(app.size / 1024).toFixed(1)} KB`;
     if (app.source?.startsWith("https://github.com/")) {
-      const source = document.createElement("a");
-      source.href = app.source;
-      source.textContent = "Source ↗";
-      source.target = "_blank";
-      source.rel = "noopener noreferrer";
-      caption.append(source);
+      details.append(githubLink(app.source, "Source ↗"));
     }
     title.append(caption);
-    const b = document.createElement("button");
-    const noSpace = inventory && !canInstall(app.name);
-    b.textContent = inventory?.names.includes(app.name) ? "Update" : noSpace ? "No space" : "Install";
-    b.title = noSpace ? (inventory.limit === 0 ? "This radio has no app slots ClearWave can use." : "All usable app slots are taken.") : "";
-    b.disabled = !cable || !viewer?.ready || installing || !canInstall(app.name);
-    b.hidden = !cable;
-    b.onclick = () => installApp(app);
+    if (!app.buttons?.length && app.controls) {
+      const keys = document.createElement("small");
+      keys.textContent = app.controls;
+      keys.className = "app-keys";
+      title.append(keys);
+    }
+    title.append(details);
+    const actions = document.createElement("span");
+    actions.className = "app-actions";
+    if (slot) {
+      const uninstall = appButton("Uninstall", app, () => removeApp(slot));
+      uninstall.className = "uninstall";
+      actions.append(uninstall);
+    }
+    if (!installed || update) {
+      const noSpace = inventory && !canInstall(app.name);
+      const button = appButton(update ? "Update" : noSpace ? "No space" : "Install", app, () => installApp(app));
+      if (update) button.className = "action";
+      if (noSpace) button.title = "No free app slots on this radio.";
+      button.disabled ||= !canInstall(app.name);
+      actions.append(button);
+    }
+    actions.hidden = !cable || !actions.childElementCount;
     const icon = document.createElementNS("http://www.w3.org/2000/svg","svg");
     icon.setAttribute("viewBox","0 0 24 24");
     icon.setAttribute("aria-hidden","true");
@@ -619,8 +779,11 @@ async function catalog() {
     };
     path.setAttribute("d",Object.hasOwn(icons,app.id) ? icons[app.id] : "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z");
     icon.append(path);
-    entry.append(icon,title, b);
+    const preview = appScreen(app);
+    entry.append(preview?.lcd ?? icon, title, actions);
+    if (app.buttons?.length) entry.append(buttonGuide(app, visible.length === 1));
     root.append(entry);
+    preview?.draw();
   }
 }
 
@@ -689,13 +852,17 @@ function confirmInstall(name) {
   });
 }
 
-async function installApp(app, built = null) {
+async function installApp(app, built = null, local = false) {
   if (!cable || !viewer?.ready || installing || !canInstall(app.name)) return;
-  if (!(await confirmInstall(app.name))) return;
+  const selectedCable = cable;
+  if (local) {
+    if (!confirm("Install " + app.name + " for testing? This native package has full radio access and can replace a same-name app.")) return;
+  } else if (!(await confirmInstall(app.name))) return;
   await linkReady;
   if (!cable || !viewer?.ready || installing) return;
   const session = cable;
-  const progress = built ? $("result") : $("app-progress");
+  if (selectedCable !== cable || !canInstall(app.name) || (local && app !== localPackage)) return;
+  const progress = built && !local ? $("result") : $("app-progress");
   const say = text => { progress.hidden = false; progress.textContent = text; };
   let link = null;
   installing = true;
@@ -756,7 +923,7 @@ async function installApp(app, built = null) {
     // A lost final reply: the radio's own list says whether it arrived.
     if (!done && !inventory?.names.includes(app.name)) return say(APP_STATUS[8]);
     if (done && done[0] !== 7) return say(APP_STATUS[done[0]] ?? APP_STATUS[8]);
-    say(`${app.name} installed. Find it on the radio under M 5, then ✱ to Installed.`);
+    say(`${app.name} installed. Open Apps with M 5.`);
   } catch {
     say("Install stopped. Check the radio for the result.");
   } finally {
@@ -800,45 +967,10 @@ try {
     $("start-install").textContent = "Install ClearWave →";
     $("release").hidden = false;
     $("unavailable")?.remove();
-    showHistory();
+
   }
 } catch { /* no installer in this build */ }
 
-// Every published release with its notes. Older ones open the installer with
-// that version chosen; the installer warns before an older image is written.
-async function showHistory() {
-  try {
-    const response = await fetch("/firmware/releases.json", { cache: "no-store" });
-    if (!response.ok) return;
-    const releases = ((await response.json()).releases ?? []).filter(item => /^v\d+\.\d+\.\d+(-beta\.\d+)?$/.test(item.tag));
-    $("history-list").replaceChildren(...releases.map(item => {
-      const article = document.createElement("article");
-      article.className = "history-item";
-      const title = document.createElement("h3");
-      title.textContent = "ClearWave " + item.version;
-      const meta = document.createElement("small");
-      meta.textContent = [item.current ? "Latest" : "", item.prerelease ? "Beta" : "", releaseDate(item.published)].filter(Boolean).join(" · ");
-      title.append(" ", meta);
-      const links = document.createElement("p");
-      const install = document.createElement("a");
-      install.href = "/flasher.html";
-      if (!item.current) install.href += "?version=" + item.tag;
-      install.textContent = item.current ? "Install this version →" : "Install this older version →";
-      links.append(install);
-      if (item.url?.startsWith("https://github.com/")) {
-        const page = document.createElement("a");
-        page.href = item.url;
-        page.target = "_blank";
-        page.rel = "noopener noreferrer";
-        page.textContent = "Release on GitHub ↗";
-        links.append(" · ", page);
-      }
-      article.append(title, ...renderNotes(item.notes), links);
-      return article;
-    }));
-    $("history").hidden = !releases.length;
-  } catch { /* the list is optional */ }
-}
 try {
   const response = await fetch("/clearwave_simulator.wasm");
   wasm = (await WebAssembly.instantiate(await response.arrayBuffer())).instance.exports;
@@ -873,12 +1005,52 @@ function feedback(message, error = false) {
   $("result").textContent = message;
   $("result").toggleAttribute("data-error",error);
 }
+function analyze() {
+  const meter = $("usage");
+  try {
+    const program = compile($("code").value);
+    localOnly = previewOnly(program);
+    meter.textContent = program.length / 32 + " / 125 instructions · " + program.length + " B";
+    meter.removeAttribute("data-error");
+  } catch (error) {
+    localOnly = false;
+    meter.textContent = error.message;
+    meter.setAttribute("data-error", "");
+  }
+  $("package").disabled = localOnly;
+  $("peer").hidden = !localOnly;
+  $("inbox").textContent = "Run the preview and use its keypad.";
+}
+for (const button of document.querySelectorAll("[data-add]")) {
+  button.onclick = () => {
+    const editor = $("code");
+    // Insert at a line boundary. A fresh starter opens with the cursor at
+    // EOF, so put the first insert before its last frame is presented.
+    let start = editor.selectionStart, end = editor.selectionEnd;
+    if (start === end) {
+      const lastFrame = editor.value.lastIndexOf("\nshow ");
+      start = end = end === editor.value.length && lastFrame >= 0
+        ? lastFrame + 1 : editor.value.lastIndexOf("\n", start - 1) + 1;
+    }
+    const prefix = start && editor.value[start-1] !== "\n" ? "\n" : "";
+    editor.setRangeText(prefix + button.dataset.add + "\n",start,end,"end");
+    editor.focus();
+    edit();
+  };
+}
+$("code").onkeydown = event => {
+  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+    event.preventDefault();
+    $("run").click();
+  }
+};
 function edit() {
   stopScript();
+  analyze();
+  remoteState();
   try {
     localStorage.setItem(draftKey(), JSON.stringify({name:$("project").value,code:$("code").value}));
     feedback("");
-    remoteState();
   } catch { feedback("Browser storage unavailable. Export before leaving.",true); }
 }
 $("code").oninput = $("project").oninput = edit;
@@ -889,6 +1061,7 @@ $("example").onchange = () => {
   $("project").value = stored?.name ?? $("example").value;
   $("code").value = stored?.code ?? examples[$("example").value];
   $("code").scrollTop = 0;
+  analyze();
   feedback("");
   remoteState();
   if (!$("create").hidden && !$("script").hidden) $("run").click();
@@ -918,19 +1091,28 @@ $("run").onclick = () => {
   stopScript();
   try {
     const program = compile($("code").value);
+    if (localOnly) $("inbox").textContent = "Listening for a virtual message…";
     const ptr = wasm.script_reset();
     new Uint8Array(wasm.memory.buffer,ptr,program.length).set(program);
     key = 0;
     running = true;
     $("run").textContent = "Restart";
     remoteState();
-    feedback(program.length / 32 + " of 125 instructions");
+    feedback("");
     function tick() {
       const ms = wasm.script_run(key,+$("strength").value);
       key = 0;
       if (!ms) {
         stopScript();
         return feedback("Program stopped. Check tuning and reach a show command within 96 instructions per frame.",true);
+      }
+      if (localOnly) {
+        const event = new Uint8Array(wasm.memory.buffer,wasm.script_event(),26);
+        if (event[0]) {
+          const message = new TextDecoder().decode(event.slice(2,2+event[1]));
+          const code = event[0] === 21 ? morseCode(message) : "";
+          $("inbox").textContent = code ? code + "\nDecoded · " + readMorse(code) : "Received · " + message;
+        }
       }
       const state = wasm.script_radio();
       $("tuned").textContent = ((state & 0x7fffffff)/100000).toFixed(5) + " MHz · Speaker " + (state < 0 ? "on" : "off");
@@ -945,7 +1127,7 @@ async function build(install) {
   try {
     const name = $("project").value.trim();
     const program = compile($("code").value);
-    const [base,info] = await Promise.all(["script.cwa","runtime.json"].map(file => fetch("/apps/"+file,{cache:"no-store"})));
+    const [base,info] = await Promise.all(["runtime.dat","runtime.json"].map(file => fetch("/apps/"+file,{cache:"no-store"})));
     if (!base.ok || !info.ok) throw Error("The runtime is unavailable.");
     const data = await pack(name,program,new Uint8Array(await base.arrayBuffer()),(await info.json()).sha256);
     feedback(name + " · " + data.length + " bytes");

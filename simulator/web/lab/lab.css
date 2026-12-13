@@ -131,6 +131,16 @@ textarea,pre { width:100%; min-width:0; border:none; border-radius:12px; color:#
 .catalog .entry { gap:1rem; padding:1.15rem 0 }
 .catalog .entry>div { flex:1 1 11rem; font-weight:650 }
 .catalog .entry small { font-weight:400; font-size:.88rem }
+.catalog .entry small + small { font-size:.81rem; margin-top:.3rem }
+.catalog .app-author { margin-left:.6rem; font-size:.83rem; font-weight:500; color:var(--muted); overflow-wrap:anywhere; text-underline-offset:.18em }
+.catalog .app-author:hover { color:var(--text) }
+.catalog .app-actions { display:flex; gap:.55rem; margin-left:auto; flex-wrap:wrap }
+.catalog .uninstall { color:#8d3327 }
+.catalog .uninstall:hover { border-color:#bb7163; background:#fff6f3 }
+@media(max-width:540px) {
+  .catalog .app-actions { flex-basis:100%; padding-left:calc(42px + .7rem) }
+  .catalog .app-actions button { min-height:2.6rem }
+}
 .catalog svg { width:42px; height:42px; padding:9px; border-radius:12px; background:#e2ece8; stroke:#255149; fill:none; stroke-linejoin:round; stroke-linecap:round; stroke-width:1.8 }
 .catalog .entry:nth-child(3n+2) svg { background:#ffead9; stroke:#9b4218 }
 .catalog .entry:nth-child(3n) svg { background:#e7e9f4; stroke:#404b83 }
@@ -229,3 +239,54 @@ dialog.confirm p { font-size:.92rem; color:var(--muted); margin:.6rem 0 .9rem }
 dialog.confirm .actions { display:flex; justify-content:flex-end; gap:.6rem; margin-top:1rem }
 dialog.confirm .minor { background:transparent; border:0; text-decoration:underline; color:var(--muted) }
 dialog.confirm .inline { display:flex; gap:.5rem; align-items:center; font-size:.88rem }
+
+.browse,.snippets,.program-meter { display:flex; align-items:center; flex-wrap:wrap; gap:.55rem }
+.browse input { flex:1 1 13rem; min-width:0 }
+.browse select { width:auto; flex:0 1 11rem }
+.browse span,.program-meter { font-size:.8rem; color:var(--muted) }
+.browse span { min-width:5rem; text-align:right }
+.catalog .app-screen { width:128px; height:80px; box-sizing:content-box; border:6px solid #252b2a; border-radius:9px; background:#fbe1b7; box-shadow:none }
+.catalog .entry .app-keys { color:#315a51 }
+.snippets { margin:.6rem 0 }
+.snippets button { font-size:.8rem; padding:.32rem .56rem }
+.program-meter { justify-content:space-between; margin-top:.3rem; overflow-wrap:anywhere }
+#usage[data-error] { color:#a13010 }
+#peer { margin-top:1rem; padding:1rem; border:1px solid var(--line); background:white; border-radius:12px }
+#peer p { margin:.3rem 0; color:var(--muted); font-size:.87rem }
+#inbox { white-space:pre-wrap }
+@media(max-width:610px) {
+  .catalog .entry { display:grid; grid-template-columns: minmax(0,1fr) auto; align-items:center }
+  .catalog .entry>div { grid-area:1/1/2/3 }
+  .catalog .app-actions { padding:0; justify-content:flex-end; max-width:9rem }
+  .catalog .app-screen { grid-area:2/1 }
+  .browse select { flex-grow:1 }
+  .browse input { flex-basis:100% }
+}
+
+/* Radio keycaps are labels, never remote controls. */
+.catalog .button-guide {
+  flex:1 0 100%; grid-column:1/-1; min-width:0; margin:0;
+  background:#f3f6f4; border:1px solid #dfe7e2; border-radius:14px; padding:0;
+}
+.button-guide summary { cursor:pointer; padding:.78rem 1rem; color:#24584c; font-size:.9rem; font-weight:650 }
+.button-guide dl { margin:0; padding:0 1rem .7rem; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr)); gap:0 1.65rem }
+.button-guide dl>div { display:grid; grid-template-columns:7.3rem 1fr; gap:.55rem; padding:.78rem 0; align-items:baseline; border-top:1px solid #dbe5e0 }
+.button-guide dt { color:#64776f; font-size:.78rem; line-height:2.4 }
+.button-guide dd { margin:0; font-size:.88rem; line-height:1.45; color:#273a34; overflow-wrap:anywhere }
+.button-guide kbd {
+  display:inline-block; min-width:2rem; padding:.27rem .42rem; text-align:center;
+  font:700 .72rem/1.1 ui-monospace,monospace; white-space:nowrap; color:#fff;
+  background:#323938; border:1px solid #242927; border-radius:6px; box-shadow:0 2px #151b19;
+}
+.button-guide kbd[data-key="M"] { background:#206352; border-color:#174c3e; box-shadow:0 2px #133e33 }
+.button-guide kbd[data-key="EXIT"] { background:#f6c39d; border-color:#cc8455; color:#522711; box-shadow:0 2px #b57145 }
+@media(max-width:480px) {
+  .button-guide dl>div { grid-template-columns:6.5rem 1fr }
+  .button-guide dl { padding-inline:.7rem }
+}
+.app-steps { list-style:none; padding:1rem 1.2rem; background:#edf4f0; border-radius:14px; display:grid; grid-template-columns:repeat(3,1fr); gap:1rem; font-size:.9rem; line-height:1.5; counter-reset:step }
+.app-steps li { counter-increment:step }
+.app-steps strong { display:block; color:#215349; margin-bottom:.2rem }
+.app-steps strong::before { content:counter(step) "  ·  " }
+.app-steps kbd { font-weight:700; padding:.08rem .3rem; background:white; border:1px solid #c4d2cc; border-radius:4px }
+@media(max-width:620px) { .app-steps {grid-template-columns:1fr; gap:.6rem} .app-steps strong {display:inline; margin-right:.45rem} }

@@ -20,8 +20,9 @@ DOCUMENTS = (
     ("start", "Getting started", "docs/quick-start.md"),
     ("front-panel", "Keys and shortcuts", "docs/front-panel.md"),
     ("scan", "Find a signal", "docs/scanning.md"),
-    ("lab", "Connect a radio", "docs/lab.md"),
-    ("apps", "Build an app", "docs/apps.md"),
+    ("lab", "Check and install", "docs/lab.md"),
+    ("apps", "Add FM Radio", "docs/install-apps.md"),
+    ("build", "Build an app", "docs/apps.md"),
     ("transmit", "Transmitting safely", "docs/transmit.md"),
     ("credits", "Credits and sources", "docs/credits.md"),
 )
@@ -52,7 +53,7 @@ def inline(text, anchors):
         if target in ("index.html#top", "flasher.html"):
             return f'<a href="{target}">{label}</a>'
         target_path = target.partition("#")[0]
-        if target_path.endswith(".md"):
+        if target_path.endswith(".md") and not target.startswith("https://"):
             slug = Path(target_path).stem
             anchor = anchors.get(slug)
             if anchor:
