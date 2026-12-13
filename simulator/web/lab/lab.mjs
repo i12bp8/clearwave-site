@@ -706,7 +706,7 @@ async function catalog() {
     const matchesGroup = !group || (group === "Installed" ? inventory?.names.includes(app.name) : app.category === group);
     return matchesGroup && [app.name, app.description, "@"+app.github, app.controls, ...(app.buttons ?? []).map(b => [...b.keys, b.action].join(" "))].join(" ").toLowerCase().includes(query);
   });
-  $("matches").textContent = visible.length + (visible.length === 1 ? " RX app" : " RX apps");
+  $("matches").textContent = visible.length + (visible.length === 1 ? " app" : " apps");
   if (!visible.length) {
     root.textContent = group === "Installed" && !inventory ? "Connect your radio to see installed apps." : "No matches. Try another category or search.";
   }
