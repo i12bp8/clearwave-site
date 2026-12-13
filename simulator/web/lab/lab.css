@@ -290,3 +290,30 @@ dialog.confirm .inline { display:flex; gap:.5rem; align-items:center; font-size:
 .app-steps strong::before { content:counter(step) "  ·  " }
 .app-steps kbd { font-weight:700; padding:.08rem .3rem; background:white; border:1px solid #c4d2cc; border-radius:4px }
 @media(max-width:620px) { .app-steps {grid-template-columns:1fr; gap:.6rem} .app-steps strong {display:inline; margin-right:.45rem} }
+
+/* Create: the SDK page. */
+.sdk-hero { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.05fr); gap:clamp(1.5rem,4vw,3rem); align-items:center; padding:.5rem 0 2rem }
+.sdk-hero h2 { font-size:clamp(1.9rem,3.6vw,2.7rem); line-height:1.05; letter-spacing:-.045em; margin:.4rem 0 .9rem }
+.sdk-hero .eyebrow { margin:0; color:#286355; font:700 .74rem var(--mono); letter-spacing:.1em; text-transform:uppercase }
+.sdk-actions { display:flex; flex-wrap:wrap; gap:.6rem; margin-top:1.3rem }
+.sdk-actions a { display:inline-flex; align-items:center; padding:.68rem 1.05rem; border-radius:10px; text-decoration:none; font-weight:600 }
+.sdk-actions .minor { border:1px solid var(--line); background:#fff; color:var(--text) }
+.sdk-actions .minor:hover { border-color:#368474 }
+.sdk-code { margin:0; border-radius:16px; overflow:hidden; background:#151a19; box-shadow:0 24px 48px -32px rgba(10,30,26,.65) }
+.sdk-code figcaption { padding:.6rem 1rem; font:600 .74rem var(--mono); color:#9fb5ae; border-bottom:1px solid #26302d; background:#1b2220 }
+.sdk-code pre { margin:0; padding:1rem 1.1rem 1.15rem; overflow:auto; font:.8rem/1.6 var(--mono); color:#e4ece9 }
+.sdk-steps { list-style:none; counter-reset:step; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.85rem; margin:0 0 2.25rem; padding:0 }
+.sdk-steps li { counter-increment:step; display:flex; flex-direction:column; gap:.35rem; padding:1.05rem 1.1rem; border:1px solid var(--line); border-radius:14px; background:#fff }
+.sdk-steps li::before { content:"0" counter(step); font:700 .74rem var(--mono); color:#ef5c18; letter-spacing:.08em }
+.sdk-steps li p { margin:0; font-size:.9rem }
+.sdk-steps li > code { margin-top:auto; padding:.5rem .6rem; border-radius:8px; background:#f1f3f2; font:.72rem/1.45 var(--mono); overflow-wrap:anywhere }
+.sdk-title { margin:0 0 .9rem; font-size:1.15rem; letter-spacing:-.02em }
+.sdk-api { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.85rem }
+.sdk-api article { padding:1rem 1.1rem; border:1px solid var(--line); border-radius:14px; background:#fbfcfb }
+.sdk-api p { margin:.3rem 0 .6rem; font-size:.9rem }
+.sdk-api code { font:.72rem var(--mono); color:#286355 }
+.sdk-notes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1.5rem; margin-top:2rem; padding-top:1.5rem; border-top:1px solid var(--line) }
+.sdk-notes p { margin:0; font-size:.9rem }
+.sdk-notes strong { color:var(--text) }
+@media (max-width:980px) { .sdk-hero { grid-template-columns:1fr } .sdk-steps { grid-template-columns:repeat(2,minmax(0,1fr)) } .sdk-api, .sdk-notes { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+@media (max-width:600px) { .sdk-steps, .sdk-api, .sdk-notes { grid-template-columns:1fr } }

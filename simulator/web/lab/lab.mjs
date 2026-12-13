@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-import { paintLcd, fromPages } from "/lcd-paint.mjs";
+import { paintLcd } from "/lcd-paint.mjs";
 import { openSerial, webSerialAvailable, PORT_FILTERS } from "./serial.mjs";
 import { encode, Decoder, MSG, deviceInfoRequest, cString } from "./protocol.mjs";
-import { compile, examples, previewOnly, morseCode, readMorse, pack, hash, validPackage, installedVersion, newerVersion } from "./studio.mjs";
+import { hash, validPackage, installedVersion, newerVersion } from "./studio.mjs";
 import { Viewer } from "./viewer.mjs";
 
 const $ = id => document.getElementById(id);
@@ -10,13 +10,10 @@ const canvas = $("lcd");
 const tell = message => { $("status").textContent = message; };
 const panels = [...document.querySelectorAll(".tools section")];
 const nav = [...document.querySelectorAll(".tabs a")];
-let wasm, cable, viewer, ping, deadline, writing = false;
+let cable, viewer, ping, deadline, writing = false;
 
-let localOnly = false;
-let running = false, frameTimer, key = 0, inventory, slotMap = null;
-const display = $("preview-lcd");
+let inventory, slotMap = null;
 function navigate() {
-  stopScript();
   const panel = panels.find(p => "#" + p.id === location.hash) ?? panels[0];
   panels.forEach(p => { p.hidden = p !== panel; });
   nav.forEach(a => {
@@ -24,7 +21,6 @@ function navigate() {
     else a.removeAttribute("aria-current");
   });
   if (panel.id === "apps") catalog();
-  if (panel.id === "create" && !$("script").hidden && wasm) $("run").click();
   if (panel.id !== "firmware") notice();
   tell("");
   remoteState();
@@ -47,9 +43,6 @@ function remoteState() {
   $("start-connect").disabled = $("connect").disabled;
   document.querySelector(".monitor").hidden = !remote || !cable;
   document.querySelector(".workspace").classList.toggle("wide", !remote);
-  $("send-app").hidden = !live;
-  $("send-app").disabled = localOnly || !live || installing || !canInstall($("project").value.trim());
-  $("send-app").textContent = inventory?.names.includes($("project").value.trim()) ? "Replace" : "Install";
   if (remote && cable) draw();
   $("controls").disabled = !live;
 }
@@ -101,9 +94,6 @@ function schedulePaint() {
     } else paintFrame = requestAnimationFrame(tick);
   };
   paintFrame = requestAnimationFrame(tick);
-}
-function drawPreview() {
-  if (running) paintLcd(display, fromPages(new Uint8Array(wasm.memory.buffer, wasm.script_frame(), 1024)));
 }
 
 // A refresh creates a new document and serial stream. Restore viewing only.
@@ -658,7 +648,7 @@ const expandedGuides = new Map();
 function buttonGuide(app, single) {
   const panel = document.createElement("details");
   panel.className = "button-guide";
-  panel.open = expandedGuides.get(app.sha256) ?? single;
+  panel.open = expandedGuides.get(app.sha256) ?? false;
   panel.addEventListener("toggle", () => expandedGuides.set(app.sha256, panel.open));
   const summary = document.createElement("summary");
   summary.textContent = "Button guide";
@@ -949,7 +939,6 @@ $("image").onchange = async () => {
   } catch { output.textContent = "Use HTTPS or localhost to check this file."; }
 };
 
-$("strength").oninput = () => { $("signal-reading").textContent = $("strength").value + " / 511"; };
 $("connect").disabled = false;
 navigate();
 resume();
@@ -971,171 +960,4 @@ try {
   }
 } catch { /* no installer in this build */ }
 
-try {
-  const response = await fetch("/clearwave_simulator.wasm");
-  wasm = (await WebAssembly.instantiate(await response.arrayBuffer())).instance.exports;
-  new ResizeObserver(draw).observe(canvas);
-  new ResizeObserver(drawPreview).observe(display);
-} catch { tell("Simulator unavailable. Reload the page to try again."); }
-
-// Editable scripts run against a separate Wasm framebuffer. The live
-// serial connection is never used as a preview device.
-function stopScript() {
-  if (!running) return;
-  clearTimeout(frameTimer);
-  running = false;
-  $("run").textContent = "Run preview";
-  $("tuned").textContent = "Preview stopped";
-  remoteState();
-}
-$("stop").onclick = stopScript;
-for (const b of document.querySelectorAll("[data-editor]")) b.onclick = () => {
-  stopScript();
-  for (const option of document.querySelectorAll("[data-editor]")) {
-    option.setAttribute("aria-pressed", String(b === option));
-    $(option.dataset.editor).hidden = b !== option;
-  }
-  if (!$("script").hidden) $("run").click();
-};
-for (const b of document.querySelectorAll("[data-script-key]"))
-  b.onclick = () => { key = +b.dataset.scriptKey; };
-for (const name of Object.keys(examples)) $("example").add(new Option(name,name));
-const draftKey = () => "clearwave.script." + $("example").value;
-function feedback(message, error = false) {
-  $("result").textContent = message;
-  $("result").toggleAttribute("data-error",error);
-}
-function analyze() {
-  const meter = $("usage");
-  try {
-    const program = compile($("code").value);
-    localOnly = previewOnly(program);
-    meter.textContent = program.length / 32 + " / 125 instructions · " + program.length + " B";
-    meter.removeAttribute("data-error");
-  } catch (error) {
-    localOnly = false;
-    meter.textContent = error.message;
-    meter.setAttribute("data-error", "");
-  }
-  $("package").disabled = localOnly;
-  $("peer").hidden = !localOnly;
-  $("inbox").textContent = "Run the preview and use its keypad.";
-}
-for (const button of document.querySelectorAll("[data-add]")) {
-  button.onclick = () => {
-    const editor = $("code");
-    // Insert at a line boundary. A fresh starter opens with the cursor at
-    // EOF, so put the first insert before its last frame is presented.
-    let start = editor.selectionStart, end = editor.selectionEnd;
-    if (start === end) {
-      const lastFrame = editor.value.lastIndexOf("\nshow ");
-      start = end = end === editor.value.length && lastFrame >= 0
-        ? lastFrame + 1 : editor.value.lastIndexOf("\n", start - 1) + 1;
-    }
-    const prefix = start && editor.value[start-1] !== "\n" ? "\n" : "";
-    editor.setRangeText(prefix + button.dataset.add + "\n",start,end,"end");
-    editor.focus();
-    edit();
-  };
-}
-$("code").onkeydown = event => {
-  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
-    event.preventDefault();
-    $("run").click();
-  }
-};
-function edit() {
-  stopScript();
-  analyze();
-  remoteState();
-  try {
-    localStorage.setItem(draftKey(), JSON.stringify({name:$("project").value,code:$("code").value}));
-    feedback("");
-  } catch { feedback("Browser storage unavailable. Export before leaving.",true); }
-}
-$("code").oninput = $("project").oninput = edit;
-$("example").onchange = () => {
-  stopScript();
-  let stored;
-  try { stored = JSON.parse(localStorage.getItem(draftKey())); } catch {}
-  $("project").value = stored?.name ?? $("example").value;
-  $("code").value = stored?.code ?? examples[$("example").value];
-  $("code").scrollTop = 0;
-  analyze();
-  feedback("");
-  remoteState();
-  if (!$("create").hidden && !$("script").hidden) $("run").click();
-};
-$("save-source").onclick = () => {
-  const name = $("project").value.trim().replace(/[^a-z0-9 -]/ig,"") || "Radio";
-  download(new Blob([$("code").value], {type:"text/plain"}),name+".cw");
-};
-$("open-source").onclick = () => $("script-file").click();
-$("script-file").onchange = async () => {
-  const file = $("script-file").files[0];
-  if (!file) return;
-  $("script-file").value = "";
-  try {
-    if (file.size > 32768) throw Error("Source files must be 32 KB or smaller.");
-    const source = await file.text();
-    compile(source);
-    if (!confirm("Replace this starter’s draft with " + file.name + "?")) return;
-    $("code").value = source;
-    $("project").value = file.name.replace(/\.[^.]+$/, "").slice(0,16);
-    edit();
-    feedback("Source loaded. Review it before running or installing.");
-  } catch (e) { feedback(e.message,true); }
-};
-$("run").onclick = () => {
-  if (!wasm) return feedback("Preview unavailable. Reload the page.",true);
-  stopScript();
-  try {
-    const program = compile($("code").value);
-    if (localOnly) $("inbox").textContent = "Listening for a virtual message…";
-    const ptr = wasm.script_reset();
-    new Uint8Array(wasm.memory.buffer,ptr,program.length).set(program);
-    key = 0;
-    running = true;
-    $("run").textContent = "Restart";
-    remoteState();
-    feedback("");
-    function tick() {
-      const ms = wasm.script_run(key,+$("strength").value);
-      key = 0;
-      if (!ms) {
-        stopScript();
-        return feedback("Program stopped. Check tuning and reach a show command within 96 instructions per frame.",true);
-      }
-      if (localOnly) {
-        const event = new Uint8Array(wasm.memory.buffer,wasm.script_event(),26);
-        if (event[0]) {
-          const message = new TextDecoder().decode(event.slice(2,2+event[1]));
-          const code = event[0] === 21 ? morseCode(message) : "";
-          $("inbox").textContent = code ? code + "\nDecoded · " + readMorse(code) : "Received · " + message;
-        }
-      }
-      const state = wasm.script_radio();
-      $("tuned").textContent = ((state & 0x7fffffff)/100000).toFixed(5) + " MHz · Speaker " + (state < 0 ? "on" : "off");
-      drawPreview();
-      frameTimer = setTimeout(tick,ms);
-    }
-    tick();
-
-  } catch (e) { stopScript(); feedback(e.message,true); }
-};
-async function build(install) {
-  try {
-    const name = $("project").value.trim();
-    const program = compile($("code").value);
-    const [base,info] = await Promise.all(["runtime.dat","runtime.json"].map(file => fetch("/apps/"+file,{cache:"no-store"})));
-    if (!base.ok || !info.ok) throw Error("The runtime is unavailable.");
-    const data = await pack(name,program,new Uint8Array(await base.arrayBuffer()),(await info.json()).sha256);
-    feedback(name + " · " + data.length + " bytes");
-    if (install) return installApp({name,size:data.length,sha256:await hash(data)},data);
-    download(new Blob([data]),name+".cwa");
-  } catch (e) { feedback(e.message,true); }
-}
-$("package").onclick = () => build(false);
-$("send-app").onclick = () => build(true);
-
-$("example").onchange();
+new ResizeObserver(draw).observe(canvas);

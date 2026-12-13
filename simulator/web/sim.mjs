@@ -20,6 +20,28 @@ async function start() {
   const { instance } = await WebAssembly.instantiate(await response.arrayBuffer());
   const wasm = instance.exports;
 
+  // Install every catalog app into the simulated flash, checked against the
+  // catalog's SHA-256. Apps run on an emulated Cortex-M0+, as on the radio.
+  async function loadApps() {
+    const response = await fetch(new URL("apps/catalog.json", import.meta.url), { cache: "no-cache" });
+    if (!response.ok) return 0;
+    const { apps = [] } = await response.json();
+    let added = 0;
+    for (const app of apps) {
+      try {
+        const file = await fetch(new URL("apps/" + app.file, import.meta.url));
+        if (!file.ok || !/^[a-z0-9-]+\.cwa$/.test(app.file)) continue;
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
+          .map(b => b.toString(16).padStart(2, "0")).join("");
+        if (digest !== app.sha256 || bytes.length > 8192) continue;
+        new Uint8Array(wasm.memory.buffer, wasm.cw_app_buffer(), bytes.length).set(bytes);
+        if (wasm.cw_app_add(bytes.length)) added++;
+      } catch { /* Skip an app that cannot be fetched; the rest still load. */ }
+    }
+    return added;
+  }
+
   function draw() {
     const pages = new Uint8Array(wasm.memory.buffer, wasm.cw_frame(), 1024).slice();
     paintLcd(canvas, fromPages(pages));
@@ -49,7 +71,7 @@ async function start() {
     "↑ ↓ select a control. 0–9 sets squelch on the first row. ✱ opens Sound. S edits step.",
     "Choose with ↑ or ↓ or a number. M changes it or opens the page. EXIT goes back.",
     "↑ or ↓ chooses a scan. With favorites, 2 sets priority. M starts.",
-    "Only installed apps appear here. Use Radio Lab to test or install one.",
+    "Catalog apps come preinstalled here. ↑ ↓ choose, M opens. On your radio, add them from Radio Lab.",
     "Use ↑ ↓ and M, or press a shortcut. 5 opens Apps. 6 opens Channel bank. ✱ locks the keypad.",
     "Enter the frequency in kHz. M confirms. ✱ deletes a digit.",
     "M keeps. ✱ skips. 0 undoes a skip. EXIT returns to your station.",
@@ -62,7 +84,9 @@ async function start() {
       : hint === 91 ? 6
       : [7, 8].includes(screen) ? 4 : screen;
     shortcuts.forEach((button, i) => button.setAttribute("aria-pressed", String(selected === i + 1)));
-    const message = hint === 120 ? "Simulation only. Release PTT in Hold mode or tap again in OnePush. No microphone or radio is used."
+    const message = hint === 140 ? "An app is running on the emulated radio. Its keys work as on your handset. EXIT leaves most apps."
+      : hint === 141 ? "The app stopped. EXIT returns to Apps."
+      : hint === 120 ? "Simulation only. Release PTT in Hold mode or tap again in OnePush. No microphone or radio is used."
       : hint === 135 ? "Cable import is available on the radio. This preview cannot access a cable."
       : hint === 137 ? "First start on a real radio: M erases the old data and starts on PMR446, keeping calibration. EXIT asks again next time."
       : hint === 103 ? "Choose with ↑ or ↓. M changes the home display or switches Light on RX. EXIT goes back."
@@ -248,6 +272,7 @@ async function start() {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
   });
+  try { await loadApps(); } catch { /* The radio still works without apps. */ }
   draw();
   byId("inputs").inert = false;
   byId("keys").inert = false;

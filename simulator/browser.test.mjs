@@ -401,7 +401,7 @@ try {
   await evaluate('document.querySelector("header nav a[href=\'/lab\']").click()');
   await retry(() => evaluate('document.querySelector("#connect")?.disabled === false'));
   assert.equal(await evaluate('location.pathname'), "/lab");
-  await retry(() => evaluate('document.querySelector("#example")?.options.length > 0'));
+  await retry(() => evaluate('document.querySelector(".sdk-steps") !== null'));
   assert.equal(await evaluate('document.querySelectorAll("a[href*=flasher]:not(#history a)").length'), preview ? 0 : 2);
   assert.equal(await evaluate('document.querySelector("#history")'), null);
   assert.equal(await evaluate('document.querySelector("#welcome").hidden'), false);
@@ -439,38 +439,14 @@ try {
     assert.equal(await evaluate('document.querySelector("#source").textContent'), "No radio");
     await evaluate('document.querySelector(".tabs a[href=\'#remote\']").click()');
   }
-  assert.deepEqual(await evaluate('[...document.querySelectorAll("[data-editor]")].map(b=>b.textContent)'),["Radio script","Rust SDK"]);
-  await evaluate(`document.querySelector('.tabs a[href="#create"]').click(); document.querySelector("[data-editor=script]").click(); document.querySelector("#run").click()`);
-  await retry(() => evaluate('document.querySelector("#tuned").textContent.includes("145.52500")'));
-  await evaluate('document.querySelector("[data-script-key=\\"2\\"]").click()');
-  await retry(() => evaluate('document.querySelector("#tuned").textContent.includes("145.53750")'));
-  await delay(240);
-  const previewPixels = pixels.replaceAll("lcd",'document.querySelector("#preview-lcd")');
-  assert.ok((await evaluate(previewPixels)).some(v=>v === 39));
+  // Create is the native SDK only: no script editor or preview runtime.
+  await evaluate(`document.querySelector('.tabs a[href="#create"]').click()`);
+  assert.equal(await evaluate('document.querySelectorAll("[data-editor], #code, #preview-lcd").length'), 0);
+  assert.match(await evaluate('document.querySelector(".sdk-actions a[download]").getAttribute("href")'), /clearwave-sdk\.zip/);
   await send("Emulation.setDeviceMetricsOverride", {width:1150, height:781, deviceScaleFactor:1, mobile:false});
   await delay(180);
   await labShot("studio");
-  assert.ok(await evaluate('document.querySelector("#preview-lcd").getBoundingClientRect().width > 420'));
-  for (const [value, width] of [[0,0],[255,63],[511,126],[120,30]]) {
-    await evaluate(`document.querySelector("#strength").value=${value};document.querySelector("#strength").dispatchEvent(new Event("input"))`);
-    await retry(() => evaluate(`${previewPixels}.slice(128*30,128*31).filter(v=>v===39).length===${width}`));
-  }
-  await evaluate(`document.querySelector("#example").value="Blank"; document.querySelector("#example").onchange();
-    const source = document.querySelector("#code"); source.setSelectionRange(source.value.length, source.value.length);
-    document.querySelector('[data-add^="rssi"]').click();`);
-  assert.ok(await evaluate('document.querySelector("#code").value.includes("plot 32 B\\nshow 100")'));
-  await evaluate('document.querySelector("#code").dispatchEvent(new KeyboardEvent("keydown",{ctrlKey:true,key:"Enter"}))');
-  await retry(() => evaluate('document.querySelector("#run").textContent === "Restart"'));
-  for (const [name,key,expected] of [["Morse preview",1,"Decoded · CQ DE CW"],["Chat preview",2,"Received · At the lake"]]) {
-    await evaluate(`document.querySelector("#example").value = ${JSON.stringify(name)}; document.querySelector("#example").onchange(); document.querySelector('[data-script-key="${key}"]').click()`);
-    await retry(() => evaluate(`document.querySelector("#inbox").textContent.includes(${JSON.stringify(expected)})`));
-    assert.ok(await evaluate('document.querySelector("#package").disabled && document.querySelector("#send-app").disabled'));
-  }
-  await evaluate('document.querySelector("#example").value="Signal Trail"; document.querySelector("#example").onchange()');
-  await retry(() => evaluate(`${previewPixels}.slice(128*30,128*46).some(v=>v===39)`));
-  await evaluate('document.querySelector("#example").value="Channel Scout"; document.querySelector("#example").onchange()');
-  assert.equal(await evaluate('document.querySelector("#package").disabled'),false);
-  await evaluate('document.querySelector("#stop").click();document.querySelector("a[href=\\"#apps\\"]").click()');
+  await evaluate('document.querySelector("a[href=\\"#apps\\"]").click()');
   const publishedApps = JSON.parse(await readFile("target/clearwave-simulator/apps/catalog.json","utf8")).apps;
   if (!publishedApps.length) await retry(() => evaluate('document.querySelector("#catalog").textContent.includes("No apps are published")'));
   const guides = publishedApps.filter(a => a.buttons?.length);
@@ -635,9 +611,6 @@ try {
   assert.deepEqual(await evaluate('sent[1]'), [85,170,5,0]);
   await retry(() => evaluate('document.querySelector("#slots").textContent === "0 of 64 installed"'));
   await evaluate(`document.querySelector('a[href="#create"]').click()`);
-  await retry(() => evaluate('document.querySelector("#tuned").textContent.includes("145.52500")'));
-  await evaluate(`document.querySelector('[data-script-key="2"]').click()`);
-  await retry(() => evaluate('document.querySelector("#tuned").textContent.includes("145.53750")'));
   assert.equal(await evaluate('document.body.classList.contains("live")'),true);
   assert.equal(await evaluate('sent.slice(window.keypadSent).some(b=>b.length===28)'),false);
   await evaluate(`document.querySelector('a[href="#remote"]').click()`);
@@ -682,11 +655,13 @@ try {
     } else header[60] ^= 1;
     await evaluate(`headers[${i}] = ${JSON.stringify([...header])}`);
   }
-  await evaluate(`document.querySelector('a[href="#create"]').click(); document.querySelector("#send-app").click()`);
-  await retry(() => evaluate('document.querySelector("#result").textContent.includes("Channel Scout installed")'));
+  // A local package install rereads the inventory and its versions.
+  const scout = Buffer.from(await pack("Channel Scout",compile("show 100"),base,await hash(base)));
+  await loadLocal(scout);
+  await evaluate('window.confirm = () => true; document.querySelector("#local-install").click()');
+  await retry(() => evaluate('loaded.length === 4 && !document.querySelector("#local-install").disabled'));
   assert.equal(await evaluate("String.fromCharCode(...installed.slice(32,45))"),"Channel Scout");
-  assert.equal(await evaluate('document.querySelector("#send-app").textContent'),"Replace");
-  await evaluate(`document.querySelector('a[href="#apps"]').click()`);
+  await evaluate('document.querySelector("#local-clear").click()');
   const actions = '[...document.querySelectorAll("#catalog .entry")].map(row => [...row.querySelectorAll("button")].map(b => b.textContent))';
   assert.deepEqual((await evaluate(actions)).slice(0,3), [["Uninstall","Update"],["Uninstall"],["Uninstall"]]);
   assert.match(await evaluate('document.querySelector("#catalog .entry").textContent'), /Installed 0.9.0 → /);

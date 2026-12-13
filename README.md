@@ -31,7 +31,8 @@
 | --- | --- |
 | Test the keypad with sample signals | [Simulator](https://i12bp8.github.io/clearwave-site/) |
 | Check a radio running another firmware | [Compatibility and backups](https://i12bp8.github.io/clearwave-site/docs.html#doc-lab) |
-| Preview a script without disconnecting | [Create](https://i12bp8.github.io/clearwave-site/lab/#create) |
+| Try catalog apps without a radio | [Simulator](https://i12bp8.github.io/clearwave-site/) (M then 5) |
+| Build your own app with the Rust SDK | [Create](https://i12bp8.github.io/clearwave-site/lab/#create) |
 | Inspect the source behind an app | [Catalog](https://i12bp8.github.io/clearwave-site/lab/#apps) |
 | Verify the deployed versions | [Source revisions](https://i12bp8.github.io/clearwave-site/sources.json) |
 
@@ -51,7 +52,7 @@ Open [Radio Lab](http://127.0.0.1:8000/lab/). Use a new work directory for each 
 
 ## How updates land
 
-The Pages workflow checks on pushes to main, twice an hour and on manual runs. It resolves the latest published stable release of `clearwave-firmware` once, checks out that exact tag and builds every reviewed app from `clearwave-apps/main`. All three repositories share one GitHub owner. The first deployment requires a published firmware release. Until a stable release such as `v1.0.0` exists, the newest published experimental beta matching `vN.N.N-beta.N` is used.
+The Pages workflow checks on pushes to main, twice an hour and on manual runs. It resolves the latest published stable release of `clearwave-firmware` once, checks out that exact tag and builds every reviewed app from `clearwave-apps/main`. The browser simulator in `simulator/src` comes from this repository and builds against the released firmware UI. It runs every catalog app on an emulated Cortex-M0+ with a model receiver. All three repositories share one GitHub owner. The first deployment requires a published firmware release. Until a stable release such as `v1.0.0` exists, the newest published experimental beta matching `vN.N.N-beta.N` is used.
 
 Only the current release is offered. Each release includes `release.json`, `clearwave-native.bin` and `clearwave-native-tx.bin`. The manifest must match the reviewed file in its tag byte for byte. The build checks both binaries, validates app headers and checksums, runs Chromium against a simulated radio and records the three revisions in `sources.json`. A failed run leaves the previous deployment in place.
 

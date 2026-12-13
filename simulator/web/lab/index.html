@@ -142,95 +142,62 @@
 
         </section>
         <section id="create" hidden>
-          <div class="section-top"><h2>Create an app</h2>
-          <div class="modes" role="group" aria-label="Project type">
-            <button data-editor="script" aria-pressed="true">Radio script</button>
-            <button data-editor="rust" aria-pressed="false">Rust SDK</button>
-          </div>
-          </div>
-          <p>Choose a starter and select <strong>Run preview</strong>. Try the keys and signal slider without a cable. <a href="/docs.html#doc-build">Learn to build an app →</a></p>
-          <div id="script">
-            <div class="editor">
-            <div class="fields">
-              <div><label for="project">App name</label><input id="project" maxlength="16" value="Channel Scout"></div>
-              <div><label for="example">Starter</label><select id="example"></select></div>
-            </div>
-            <div class="code-head"><label for="code">Program</label>
-              <button id="open-source">Open</button><button id="save-source">Save source</button>
-              <input type="file" id="script-file" accept=".cw,.txt" hidden>
-            </div>
-            <div class="snippets" aria-label="Insert a command">
-              <button data-add="text 3 12 Hello">+ Text</button>
-              <button data-add="box 0 24 128 1">+ Line</button>
-              <button data-add="rssi B&#10;plot 32 B">+ Graph</button>
-              <button data-add="show 100">+ Frame</button>
-            </div>
-            <textarea id="code" rows="12" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
-            <div class="program-meter"><span id="usage"></span><span>Ctrl + Enter to run</span></div>
-            <div class="actions">
-              <button id="run" class="action">Run preview</button>
-              <button id="package">Download app</button>
-              <button id="send-app" disabled>Install</button>
-            </div>
-            <output id="result" role="status"></output>
-            </div>
-            <div class="preview-column">
-              <div class="panel">
-                <div class="labels"><span>Local preview</span><span>128 × 64</span></div>
-                <canvas width="512" height="320" id="preview-lcd" role="img" aria-label="Simulated script display"></canvas>
+          <div class="sdk-hero">
+            <div>
+              <p class="eyebrow">ClearWave SDK</p>
+              <h2>Build an app for your radio.</h2>
+              <p>Apps are small native Rust programs with the keypad, the 128 × 64 display, the receiver and the audio sampler at hand. Make a decoder, a meter, a band tool or a game, then share it with everyone.</p>
+              <div class="sdk-actions">
+                <a class="action" href="/apps/clearwave-sdk.zip" download>Download SDK ↓</a>
+                <a class="minor" href="https://github.com/i12bp8/clearwave-apps">Browse app sources ↗</a>
               </div>
-        <div id="script-preview">
-          <div class="steps"><button data-script-key="2">↑</button><button data-script-key="3">↓</button><button data-script-key="1">M</button><button data-script-key="4">✱</button><button id="stop">Stop</button></div>
-          <label for="strength">Simulated signal <span id="signal-reading">120 / 511</span></label><input id="strength" type="range" min="0" max="511" value="120">
-          <output id="tuned"></output>
-          <div id="peer" hidden>
-            <strong>Simulated receiver</strong>
-            <p>Browser only. No radio signal is sent.</p>
-            <output id="inbox" aria-live="polite"></output>
-          </div>
-        </div>
-
             </div>
-            <div class="reference">
-              <p class="tip">Preview runs locally, even with your radio connected. Drafts save in this browser. An install with the same app name replaces it after keypad approval.</p>
-            <details><summary>Commands and keys</summary>
-              <p>Use A through H for whole numbers. Each line is a command. Labels end in a colon. Lines beginning with # are comments.</p>
-              <pre>set A 10       Store a number
-add A -1       Add or subtract
-jump loop      Go to loop:
-if A > 3 next  Branch with =, &lt; or >
-key M next     Branch on M, UP, DOWN or *
-home A         Starting frequency in 10 Hz
-tune A         Tune FM in 10 Hz
-rssi B         Read strength from 0 to 511
-sound 1        Speaker on (0 for off)
-clear          Clear the screen
-text 2 4 Hello Draw a label at x, y
-number 2 18 A  Display a variable
-bar 2 40 B     Scale 0–511 across the screen
-tiny 2 4 RX    Small uppercase label
-box 0 12 128 1 Filled rectangle, x y w h
-mhz 2 16 A     Format a frequency in MHz
-plot 30 B      64 readings, 16 pixels tall
-show 100       Show screen and wait 100 ms
+            <figure class="sdk-code">
+              <figcaption>src/main.rs</figcaption>
+<pre><code>#![no_std]
+#![no_main]
+use clearwave_app::{Font, Key, Modulation, Radio};
 
-Browser prototypes only
-morse CQ       Encode and read Morse
-message Hello  Send text to a virtual peer</pre>
-              <p>Use one Morse or chat event per frame. Save prototypes as source. They cannot be packaged or installed.</p>
-              <p>Use show to read a new key. EXIT always closes the app. A preview uses a simulated signal and never changes the radio.</p>
-            </details>
+clearwave_app::entry!(main);
+
+fn main(r: Radio) {
+    r.tune(r.frequency(), Modulation::Fm);
+    loop {
+        let level = r.rssi(); // 0–511
+        r.clear();
+        r.text(2, 2, Font::Normal, b"Signal", true);
+        r.fill(2, 24, (level / 4) as u8, 10, true);
+        r.present();
+        if r.key() == Some(Key::Exit) {
+            return;
+        }
+        r.delay_ms(50);
+    }
+}</code></pre>
+            </figure>
           </div>
+
+          <ol class="sdk-steps">
+            <li><strong>Start a project</strong><p>Unzip the SDK and create a starter with your GitHub name.</p><code>python3 tools/clearapp.py new Meter --github you</code></li>
+            <li><strong>Build a package</strong><p>Rust 1.92 with the <code>thumbv6m-none-eabi</code> target and GNU Arm binutils.</p><code>tools/build_apps.sh</code></li>
+            <li><strong>Test on your radio</strong><p>Under <a href="#apps">Apps</a>, open <em>Test a local app</em> and choose the .cwa from <code>target/app-candidates</code>.</p></li>
+            <li><strong>Share it</strong><p>Open a pull request on <a href="https://github.com/i12bp8/clearwave-apps">clearwave-apps</a>. Reviewed apps join the catalog and run in the simulator.</p></li>
+          </ol>
+
+          <h3 class="sdk-title">What an app can use</h3>
+          <div class="sdk-api">
+            <article><strong>Display</strong><p>Draw text in three fonts, fill shapes and present the frame.</p><code>clear · text · fill · present</code></article>
+            <article><strong>Keys and time</strong><p>Read every key, including both side keys. Wait or keep time in milliseconds.</p><code>key · delay_ms · now_ms</code></article>
+            <article><strong>Receiver</strong><p>Tune 18–1300 MHz in FM, AM or USB and read signal strength.</p><code>tune · rssi · speaker · frequency</code></article>
+            <article><strong>Audio</strong><p>Sample received audio at your own rate for decoders and scopes.</p><code>audio_open · audio_sample · Sampler</code></article>
+            <article><strong>Broadcast FM</strong><p>Tune 87.5–108 MHz broadcast radio and check for a locked station.</p><code>broadcast · broadcast_locked</code></article>
+            <article><strong>Storage</strong><p>Keep 32 bytes of settings across restarts and read packaged assets.</p><code>load · save · asset_read</code></article>
           </div>
-          <div id="rust" hidden>
-            <div><h3>Write a native app</h3>
-            <p>Write native Rust for the keypad, display, receiver and audio sampler. Build a package locally, then choose Test a local app under Apps.</p>
-            <a class="action" href="/apps/clearwave-sdk.zip" download>Download SDK ↓</a>
-            </div><div><h3>Receiver projects</h3>
-            <p>For a weather sensor or tire pressure monitor, measure the signal level and write a decoder for the sensor’s modulation and packet format. A signal peak alone cannot identify a device.</p>
-            <p>The app SDK supports receiving. It has no transmit or group messaging interface.</p>
-            <p class="note">Native apps run with full hardware access. Review the code and build locally. <a href="/docs.html#doc-apps">Read the guide</a></p>
-          </div>
+
+          <div class="sdk-notes">
+            <p><strong>Small by design.</strong> Code fits in 4 KiB of RAM, assets in about 4 KiB. State lives on the stack; static variables are refused at link time.</p>
+            <p><strong>Receive only.</strong> The SDK has no transmit call. For a sensor decoder, measure the signal and write a decoder for its modulation and packet format.</p>
+            <p><strong>Trusted native code.</strong> Apps run with full hardware access. Review the source and build it yourself. <a href="/docs.html#doc-apps">Read the app guide →</a></p>
           </div>
         </section>
         <section id="firmware" hidden>
