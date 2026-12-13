@@ -951,6 +951,11 @@ try {
     $("release-build").textContent = release.transmit ? "Receive only or Transmit" : release.build;
     $("release-size").textContent = release.size.toLocaleString("en");
     $("release-sha").textContent = release.sha256;
+    if (release.transmit) {
+      $("release-tx-size").textContent = release.transmit.size.toLocaleString("en");
+      $("release-tx-sha").textContent = release.transmit.sha256;
+      $("release-tx").hidden = false;
+    }
     $("release-install").href = "/flasher.html";
     $("start-install").href = "/flasher.html";
     $("start-install").textContent = "Install ClearWave →";

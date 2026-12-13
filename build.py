@@ -176,10 +176,11 @@ def main():
     require((fw / api).read_bytes() == (apps / api).read_bytes(), "SDK and released API differ")
     sources = {"version": info["version"], "firmware": revision(fw,args.local), "apps": revision(apps,args.local), "site": revision(SITE,args.local)}
     work.mkdir(parents=True, exist_ok=False)
-    # The browser simulator (simulator/src) belongs to the site: it builds
-    # against the released firmware UI and runs catalog apps on an emulated MCU.
-    for root, folders in [(fw, ["firmware", "docs", ".cargo"]),
-                          (apps, ["radio-apps"]), (SITE, ["simulator/web", "simulator/src", "tools"])]:
+    # The browser simulator (simulator/src) and the guide (docs) belong to the
+    # site: the simulator builds against the released firmware UI and runs
+    # catalog apps on an emulated MCU.
+    for root, folders in [(fw, ["firmware", ".cargo"]),
+                          (apps, ["radio-apps"]), (SITE, ["simulator/web", "simulator/src", "docs", "tools"])]:
         for folder in folders:
             shutil.copytree(root / folder, work / folder, ignore=shutil.ignore_patterns("target", "__pycache__", ".git"))
     for name in ("Cargo.lock", "Cargo.toml", "rust-toolchain.toml", "simulator/Cargo.toml",

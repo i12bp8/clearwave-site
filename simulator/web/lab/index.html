@@ -200,20 +200,39 @@ fn main(r: Radio) {
           </div>
         </section>
         <section id="firmware" hidden>
-          <h2>Firmware</h2>
-          <p>For the Quansheng UV-K5(8) V3 with a PY32F071 chip. Read the <a href="/docs.html#doc-lab">compatibility and backup guide</a> before connecting. First setup erases channels, settings and apps when you confirm on the radio.</p>
-          <div id="release" class="release" hidden>
-            <p class="eyebrow">Experimental beta</p>
-            <p class="version">ClearWave <span id="release-version"></span> · <span id="release-build"></span></p>
-            <details><summary>Receive image details</summary><span id="release-size"></span> bytes · SHA-256 <code id="release-sha"></code></details>
-            <a class="action" id="release-install">Open installer →</a>
-            <p class="note">Start with Receive only if you just want to listen. A compatible backup from this exact radio is required. If the installer cannot read your firmware and you have no verified backup, stop here.</p>
+          <div class="fw-hero">
+            <div>
+              <p class="eyebrow">Firmware</p>
+              <h2>Install ClearWave.</h2>
+              <p>For the Quansheng UV-K5(8) V3 with a PY32F071 chip. The installer runs in Chrome or Edge, backs up your radio first and asks you to confirm on the keypad.</p>
+            </div>
+            <div id="release" class="fw-release" hidden>
+              <span class="fw-badge">Experimental beta</span>
+              <p class="fw-version">ClearWave <span id="release-version"></span></p>
+              <p class="fw-build" id="release-build"></p>
+              <a class="action" id="release-install">Open installer →</a>
+            </div>
           </div>
           <p id="unavailable" class="note">No reviewed update is available in this build. The installer stays offline until the image passes review.</p>
-          <details><summary>Check a local image</summary>
-          <p>Read the file size and SHA-256 on this computer. A matching size alone cannot establish compatibility.</p>
-          <label for="image">Firmware file</label><input type="file" id="image" accept=".bin">
-          <output id="digest" role="status"></output></details>
+          <ol class="fw-steps">
+            <li><strong>Check your board</strong><p>A V3 with a PY32F071 and factory bootloader 7.00.07. The cable cannot identify the board. <a href="/docs.html#doc-lab">Compatibility guide →</a></p></li>
+            <li><strong>Keep a backup</strong><p>A compatible backup from this exact radio is required. If the installer cannot read your firmware and you have no verified backup, stop here.</p></li>
+            <li><strong>Pick a build</strong><p>Receive only is the place to start if you just want to listen. Transmit follows your band profile. <a href="/docs.html#doc-transmit">Transmit guide →</a></p></li>
+            <li><strong>Confirm on the radio</strong><p>First setup erases channels, settings and apps after you press M on the keypad. Calibration stays.</p></li>
+          </ol>
+          <div class="fw-more">
+            <details><summary>Image checksums</summary>
+              <dl class="fw-sums">
+                <div><dt>Receive only</dt><dd><span id="release-size"></span> bytes · SHA-256 <code id="release-sha"></code></dd></div>
+                <div id="release-tx" hidden><dt>Transmit</dt><dd><span id="release-tx-size"></span> bytes · SHA-256 <code id="release-tx-sha"></code></dd></div>
+              </dl>
+            </details>
+            <details><summary>Check a local image</summary>
+              <p>Read the file size and SHA-256 on this computer. A matching size alone cannot establish compatibility.</p>
+              <label for="image">Firmware file</label><input type="file" id="image" accept=".bin">
+              <output id="digest" role="status"></output>
+            </details>
+          </div>
         </section>
       </div>
     </div>
