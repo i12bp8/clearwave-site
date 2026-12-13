@@ -38,6 +38,19 @@ class SiteTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "tag"):
             build.verify_release(self.root, pin)
 
+    def test_release_accepts_api5_stack(self):
+        image = struct.pack("<II", 0x20003880, 0x8002809) + bytes(248)
+        item = dict(file="clearwave-native.bin", size=256, pages=1, padding=0,
+                    last_address="0x080028FF", sha256=hashlib.sha256(image).hexdigest())
+        tx = dict(item, file="clearwave-native-tx.bin")
+        for entry in [item, tx]:
+            (self.root / entry["file"]).write_bytes(image)
+        manifest = self.root / "release.json"
+        pin = self.root / "pinned"
+        manifest.write_text(json.dumps(dict(item, transmit=tx)))
+        pin.write_bytes(manifest.read_bytes())
+        build.verify_release(self.root, pin)
+
     def test_corrupt_package_even_when_digest_matches(self):
         code = b"abcd"
         data = bytearray(64)

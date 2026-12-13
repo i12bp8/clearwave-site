@@ -111,7 +111,7 @@
             <div class="actions"><button id="leftover-delete" class="action"></button><button id="leftover-copy" class="minor">Save a copy first</button><button id="leftover-later" class="minor">Not now</button></div>
             <p id="leftover-status" class="note" role="status" hidden></p>
           </div>
-          <p>The install catalog below is for beta.11. <a href="../#preview">Try development apps in the simulator →</a></p>
+          <p>The install catalog below is reviewed for the current beta. <a href="../#preview">Try development apps in the simulator →</a></p>
           <ol class="app-steps">
             <li><strong>Connect</strong>Open <a href="#remote">Remote</a> with ClearWave running.</li>
             <li><strong>Install</strong>Choose a trusted app here and confirm in Lab.</li>
@@ -179,11 +179,11 @@ fn main(r: Radio) {
             </figure>
           </div>
 
-          <p class="note"><strong>API 5 preview</strong> · <a href="../?demo=pulse">Launch Pulse →</a> Press 1 to profile the meter or M to hand the reading to Pulse.Log. Use the browser for API 3–5 apps. The installer remains on beta.11.</p>
+          <p class="note"><strong>API 5 preview</strong> · <a href="../?demo=pulse">Launch Pulse →</a> Press 1 to profile the meter or M to hand the reading to Pulse.Log. Use the browser for the development apps; the installer catalog stays reviewed.</p>
           <ol class="sdk-steps">
             <li><strong>Start a project</strong><p>Unzip the SDK and create a starter with your GitHub name.</p><code>python3 tools/clearapp.py new Meter --github you</code></li>
             <li><strong>Build a package</strong><p>Rust 1.92 with the <code>thumbv6m-none-eabi</code> target and GNU Arm binutils.</p><code>tools/build_apps.sh</code></li>
-            <li><strong>Try it</strong><p>Under <a href="#apps">Apps</a>, open <em>Test a local app</em> and choose the .cwa from <code>target/app-candidates</code>. Run it in the simulator. The beta.11 installer supports API 1–2.</p></li>
+            <li><strong>Try it</strong><p>Under <a href="#apps">Apps</a>, open <em>Test a local app</em> and choose the .cwa from <code>target/app-candidates</code>. Run it in the simulator. The beta installer now supports API 1–5.</p></li>
             <li><strong>Share it</strong><p>Open a pull request on <a href="https://github.com/i12bp8/clearwave-apps">clearwave-apps</a>. Reviewed apps join the catalog and run in the simulator.</p></li>
           </ol>
 

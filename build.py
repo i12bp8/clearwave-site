@@ -34,7 +34,9 @@ def verify_release(path, pinned):
         require(192 <= n <= 0x1d800 and n == entry["size"] and entry["file"] == name, name)
         require(hashlib.sha256(image).hexdigest() == entry["sha256"], name + " digest mismatch")
         stack, reset = struct.unpack_from("<II", image)
-        require(stack == 0x20004000 and reset & 1 and 0x8002800 < reset < 0x8002800+n, name + " vectors")
+        # API 5 reserves the top of RAM for app images, moving the stack top
+        # down from the original 0x20004000; accept both layouts.
+        require(stack in (0x20003880, 0x20004000) and reset & 1 and 0x8002800 < reset < 0x8002800+n, name + " vectors")
         require(entry["pages"] == pages and entry["padding"] == 256 * pages - n
                 and entry["last_address"] == f"0x{0x80027ff + 256*pages:08X}", name + " geometry")
     return info
