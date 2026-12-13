@@ -257,10 +257,16 @@ impl Simulator {
             let input = app::Inputs {
                 now,
                 signal: self.radio.vfo_a.signal_segments,
+                battery: self.radio.battery_percent,
+                tx_region: self.ui.tx_plan().region,
+                tx_timeout_ms: self.ui.tx_plan().timeout_ms,
             };
             machine.run(&mut self.apps, &mut self.frame, input);
             let shown = core::mem::take(&mut machine.presented);
             if machine.state == app::State::Finished {
+                if self.apps.header(machine.slot).is_some_and(|h| h.big()) {
+                    self.apps.services = clearwave_ui::app::runtime::Services::new();
+                }
                 // As on the radio, the Apps menu comes back.
                 self.running = None;
                 return true;
@@ -358,6 +364,9 @@ impl Simulator {
             Some(RadioRequest::InstallApp(_)) => {}
             Some(RadioRequest::LaunchApp(slot)) => {
                 let (frequency, now) = (radio.vfo_a.frequency_10hz, self.now);
+                if self.apps.header(slot).is_some_and(|h| h.big()) {
+                    self.apps.services = clearwave_ui::app::runtime::Services::new();
+                }
                 self.running = app::Machine::launch(&self.apps, slot, now, frequency);
             }
             Some(RadioRequest::SelectBank(bank)) => {
@@ -605,6 +614,7 @@ mod wasm {
         let apps = core::mem::replace(&mut sim.apps, super::app::Library::new());
         *sim = Simulator::new();
         sim.apps = apps;
+        sim.apps.services = clearwave_ui::app::runtime::Services::new();
         sim.refresh_apps();
     }
 
@@ -625,6 +635,19 @@ mod wasm {
         }
         sim.apply(Some(clearwave_ui::RadioRequest::LaunchApp(slot as u8)));
         sim.running.is_some()
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn cw_app_stat(index: u32) -> u32 {
+        // SAFETY: shared access during this synchronous export.
+        let sim = unsafe { &*SIM.0.get() };
+        let Some(m) = sim.running.as_ref() else { return 0 };
+        match index {
+            0 => u32::from(m.slot) + 1,
+            1..=5 => m.profile()[index as usize - 1],
+            6 => sim.apps.header(m.slot).map_or(0, |h| h.code_len),
+            _ => 0,
+        }
     }
 
     #[unsafe(no_mangle)]
@@ -655,6 +678,8 @@ mod wasm {
         if let Some(app) = unsafe { (*SIM.0.get()).running.as_ref() } {
             return if app.state == super::app::State::Stopped {
                 141
+            } else if app.tx.on_air {
+                142
             } else {
                 140
             };
@@ -990,5 +1015,88 @@ mod app_tests {
         }
         assert!(sim.running.is_none(), "EXIT did not leave the app");
         assert_eq!(sim.ui.screen(), clearwave_ui::Screen::Apps);
+    }
+}
+
+#[cfg(test)]
+mod level3_tests {
+    use super::*;
+    use clearwave_ui::bandplan::Region;
+
+    fn load(path: &str) -> Option<app::Library> {
+        let package = std::fs::read(path).ok()?;
+        let mut lib = app::Library::new();
+        unsafe { core::ptr::copy_nonoverlapping(package.as_ptr(), lib.staging(), package.len()) };
+        assert!(lib.add(package.len()), "{path} was refused");
+        Some(lib)
+    }
+
+    fn input(now: u32, region: Region) -> app::Inputs {
+        app::Inputs { now, signal: 6, battery: 80, tx_region: region, tx_timeout_ms: 60_000 }
+    }
+
+    fn lit(frame: &Framebuffer, pages: core::ops::Range<usize>) -> usize {
+        frame.pages()[pages.start * 128..pages.end * 128].iter().map(|b| b.count_ones() as usize).sum()
+    }
+
+    #[test]
+    fn band_scope_sweeps_and_draws_a_waterfall() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../target/l3/band-scope.cwa");
+        let Some(mut lib) = load(path) else { return eprintln!("skipped: {path} not built") };
+        let mut frame = Framebuffer::new();
+        let mut m = app::Machine::launch(&lib, 0, 0, 14_552_500).unwrap();
+        for t in 1..=60 {
+            m.run(&mut lib, &mut frame, input(t * 50, Region::None));
+        }
+        assert_eq!(m.state, app::State::Running, "stopped at {:#x}", m.fault);
+        assert!(lit(&frame, 1..4) > 20, "no spectrum bars");
+        assert!(lit(&frame, 4..7) > 10, "no waterfall");
+        m.press(2); // EXIT
+        for t in 61..=80 {
+            m.run(&mut lib, &mut frame, input(t * 50, Region::None));
+        }
+        assert_eq!(m.state, app::State::Finished, "EXIT did not close it");
+    }
+
+    #[test]
+    fn beacon_asks_the_owner_then_transmits_within_the_band() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../target/l3/dtmf-beacon.cwa");
+        let Some(mut lib) = load(path) else { return eprintln!("skipped: {path} not built") };
+        let mut frame = Framebuffer::new();
+        let mut now = 0;
+        let mut step = |m: &mut app::Machine, lib: &mut app::Library, frame: &mut Framebuffer, region| {
+            now += 20;
+            m.run(lib, frame, input(now, region));
+        };
+        // On PMR446 the owner allows it: it keys up.
+        let mut m = app::Machine::launch(&lib, 0, 0, 44_600_625).unwrap();
+        for _ in 0..20 {
+            step(&mut m, &mut lib, &mut frame, Region::Pmr446);
+        }
+        m.press(1); // M: start
+        for _ in 0..20 {
+            step(&mut m, &mut lib, &mut frame, Region::Pmr446);
+        }
+        let prompt = frame.pages().iter().map(|b| b.count_ones()).sum::<u32>();
+        assert!(prompt > 50 && !m.tx.on_air, "no owner prompt before transmitting");
+        m.press(1); // M: allow
+        let mut keyed = false;
+        for _ in 0..100 {
+            step(&mut m, &mut lib, &mut frame, Region::Pmr446);
+            keyed |= m.tx.on_air;
+        }
+        assert!(keyed, "the beacon never keyed up ({:?}, fault {:#x})", m.state, m.fault);
+        // Outside the owner's band profile it is refused and stops.
+        let mut m = app::Machine::launch(&lib, 0, 0, 14_552_500).unwrap();
+        for k in [None, Some(1), None, Some(1)] {
+            if let Some(k) = k {
+                m.press(k);
+            }
+            for _ in 0..20 {
+                step(&mut m, &mut lib, &mut frame, Region::Pmr446);
+                assert!(!m.tx.on_air, "keyed outside the band");
+            }
+        }
+        assert_eq!(m.state, app::State::Running);
     }
 }

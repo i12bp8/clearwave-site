@@ -531,3 +531,17 @@ button.side-ptt[aria-pressed=true] { background:#e85e0c; }
 .faq p { margin:0; font-size:.95rem }
 @media (max-width:900px) { .faq { grid-template-columns:1fr } }
 @media (max-width:740px) { .home main > section.first-steps { grid-template-columns:1fr } }
+
+.home main > section.runtime-preview { display:grid; grid-template-columns:1fr 1fr; gap:2rem; background:#e2f1eb; padding:clamp(1.2rem,4vw,3rem); border-radius:1.3rem; margin-block:2rem; color:#19292a }
+.runtime-preview h2 { font-size:clamp(1.6rem,3vw,2.4rem); line-height:1.1; letter-spacing:-.04em; margin:.6rem 0 }
+.runtime-preview p { line-height:1.5; max-width:48ch }
+.runtime-preview form { min-width:0; align-self:center }
+.runtime-preview label { display:block; font-weight:600; margin-bottom:.55rem }
+.runtime-preview select,.runtime-preview button { border:1px solid #819f94; border-radius:.6rem; padding:.75rem; font:inherit; cursor:pointer }
+.runtime-preview select { width:100%; background:white; color:#19292a }
+.runtime-preview button { background:#19292a; color:white; padding-inline:1.3rem }
+.runtime-preview button:hover { background:#225448 }
+#modules { max-width:100%; min-width:0 }
+@media(max-width:700px){ .runtime-preview { grid-template-columns:minmax(0,1fr); gap:1.4rem } }
+
+.home main > section.runtime-preview[hidden] { display:none }

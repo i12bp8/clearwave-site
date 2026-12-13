@@ -62,8 +62,9 @@ if __name__ == "__main__":
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--stage", type=Path)
     action.add_argument("--tested", nargs=2, metavar=("APP_ID", "SHA256"))
+    parser.add_argument("--reviewed-dir", type=Path, default=CANDIDATES, help="Source of packages to stage against the approved catalog")
     args = parser.parse_args()
     if args.stage:
-        stage(CANDIDATES, PUBLIC, args.stage)
+        stage(args.reviewed_dir, PUBLIC, args.stage)
     else:
         approve(CANDIDATES, PUBLIC, *args.tested)

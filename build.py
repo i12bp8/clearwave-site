@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -62,19 +63,23 @@ def publish_releases(archive, firmware, current):
     return listing
 
 
-def verify_apps(folder):
+def verify_apps(folder, examples=False):
     catalog = json.loads((folder / "catalog.json").read_text())["apps"]
-    runtime = json.loads((folder / "runtime.json").read_text())
+    runtime = [] if examples else [dict(json.loads((folder / "runtime.json").read_text()), file="runtime.dat")]
     names, files = set(), set()
-    for app in [*catalog, dict(runtime, file="runtime.dat")]:
+    for app in [*catalog, *runtime]:
         file = app["file"]
         require((file == "runtime.dat" or re.fullmatch(r"[a-z0-9-]+\.cwa", file)) and file not in files, file)
         files.add(file)
         data = (folder / file).read_bytes()
         require(hashlib.sha256(data).hexdigest() == app["sha256"], file + " digest")
         magic, version, level, size, crc, assets, flags, asset_crc, entry, base = struct.unpack_from("<4sHHIIHHIII", data)
-        require(level in (1, 2) and (magic, version, flags, base) == (b"CWA1", 1, 0, 0x20000000), file + " ABI")
-        require(0 <= entry < size <= 4092 and entry % 2 == 0 and assets <= 4000
+        require(level in (1, 2, 3, 4, 5) and (magic, version, base) == (b"CWA1", 1, 0x20000000), file + " ABI")
+        require(flags == 0 or (flags == 1 and level >= 4), file + " flags")
+        ram = int.from_bytes(data[56:60], "little")
+        limit = 8096 - 3 - assets if flags == 1 else 4092
+        require(0 <= entry < size <= limit and entry % 2 == 0 and assets <= 4000
+                and (size <= ram <= 0x2400 if flags == 1 else ram == 0)
                 and len(data) == 64 + size + assets, file + " bounds")
         require(zlib.crc32(data[:60]) == int.from_bytes(data[60:64], "little")
                 and zlib.crc32(data[64:64+assets]) == asset_crc and zlib.crc32(data[64+assets:]) == crc,
@@ -168,13 +173,19 @@ def main():
     parser.add_argument("--local", action="store_true", help="Use staged tree IDs for unpublished snapshots")
     parser.add_argument("--test", action="store_true")
     parser.add_argument("--releases", type=Path, help="Archive written by latest.py: every published release")
+    parser.add_argument("--released-firmware", type=Path, required=True)
+    parser.add_argument("--reviewed-apps", type=Path, required=True)
     args = parser.parse_args()
     fw, apps, release, work = (p.resolve() for p in (args.firmware, args.apps, args.release, args.work))
     manifest = Path("simulator/web/firmware/release.json")
-    info = verify_release(release, fw / manifest)
+    reviewed = args.reviewed_apps.resolve()
+    tagged = args.released_firmware.resolve()
+    info = verify_release(release, tagged / manifest)
     api = Path("firmware/core/src/app.rs")
     require((fw / api).read_bytes() == (apps / api).read_bytes(), "SDK and released API differ")
-    sources = {"version": info["version"], "firmware": revision(fw,args.local), "apps": revision(apps,args.local), "site": revision(SITE,args.local)}
+    runtime = Path("firmware/core/src/runtime.rs")
+    require((fw / runtime).read_bytes() == (apps / runtime).read_bytes(), "API 5 runtime differs")
+    sources = {"reviewedApps": revision(reviewed,args.local), "releaseFirmware": revision(tagged,args.local), "version": info["version"], "firmware": revision(fw,args.local), "apps": revision(apps,args.local), "site": revision(SITE,args.local)}
     work.mkdir(parents=True, exist_ok=False)
     # The browser simulator (simulator/src) and the guide (docs) belong to the
     # site: the simulator builds against the released firmware UI and runs
@@ -188,29 +199,42 @@ def main():
         shutil.copy2(fw / name, work / name)
     for name in ("native-image.test.mjs", "browser.test.mjs", "studio.test.mjs"):
         shutil.copy2(SITE / "simulator" / name, work / "simulator" / name)
-    for name in ("build_apps.sh", "pack_app.py", "app_catalog.py", "sdk_archive.py"):
+    for name in ("build_apps.sh", "pack_app.py", "app_catalog.py", "sdk_archive.py", "clearapp.py"):
         shutil.copy2(apps / "tools" / name, work / "tools" / name)
     (work / "target").mkdir()
     (work / manifest).parent.mkdir(exist_ok=True)
     shutil.copy2(release / "release.json", work / manifest)
     for image in (info, info["transmit"]):
         shutil.copy2(release / image["file"], work / "target" / image["file"])
+    subprocess.run(["bash", "tools/build_apps.sh"], cwd=reviewed, check=True)
     subprocess.run(["bash", "tools/build_apps.sh"], cwd=work, check=True)
     folder = work / "simulator/web/apps"
     catalog = json.loads((folder / "catalog.json").read_text())["apps"]
     for app in catalog:
-        app["source"] = f'https://github.com/{args.owner}/clearwave-apps/tree/{sources["apps"]}/radio-apps/{app["id"]}'
+        app["source"] = f'https://github.com/{args.owner}/clearwave-apps/tree/{sources["reviewedApps"]}/radio-apps/{app["id"]}'
     (folder / "catalog.json").write_text(json.dumps({"apps": catalog}, indent=2) + "\n")
-    subprocess.run(["bash", "tools/build_simulator.sh"], cwd=work, check=True)
+    env = dict(os.environ, CW_REVIEWED_APPS=str(reviewed / "target/app-candidates"))
+    subprocess.run(["bash", "tools/build_simulator.sh"], cwd=work, check=True, env=env)
     out = work / "target/clearwave-simulator"
     shutil.copytree(work / "simulator/web/screens", out / "screens")
     current = verify_release(out / "firmware", fw / manifest)
     verify_apps(out / "apps")
+    # Simulator-only examples never enter the installer catalog.
+    examples = out / "examples"
+    examples.mkdir()
+    candidates = work / "target/app-candidates"
+    entries = json.loads((candidates / "catalog.json").read_text())["apps"]
+    entries = [e for e in entries if e["id"] not in ("fm-radio", "script")]
+    for e in entries:
+        require(re.fullmatch(r"[a-z0-9-]+[.]cwa", e["file"]), "Invalid example name")
+        shutil.copy2(candidates / e["file"], examples / e["file"])
+    (examples / "catalog.json").write_text(json.dumps({"apps": entries}))
+    verify_apps(examples, examples=True)
     if args.releases:
         publish_releases(args.releases.resolve(), out / "firmware", current)
     if args.test:
         subprocess.run(["node", "simulator/studio.test.mjs"], cwd=work, check=True)
-        subprocess.run(["node", "simulator/browser.test.mjs", "--public"], cwd=work, check=True)
+        subprocess.run(["node", "simulator/browser.test.mjs", "--public"], cwd=work, check=True, env=dict(env, CW_TEST_DEMOS="1", CW_TEST_PULSE="1"))
     pages(out, args.owner, args.base, sources)
     print(out)
 

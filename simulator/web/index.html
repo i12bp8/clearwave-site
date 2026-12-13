@@ -28,7 +28,7 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="live-dot"></span> Quansheng UV-K5(8) V3</p>
         <h1 id="hero-title">Try ClearWave<span>.</span></h1>
-        <p class="lede">Turn your handheld into a radio that fits you. ClearWave includes tuning, scanning and saved channels. Add community apps when you want more.</p>
+        <p class="lede">Tune and scan on a virtual handheld, then try the API 5 preview. Pulse measures a tone and sends the reading to a second app, all in your browser.</p>
         <div class="shortcuts" aria-label="Try a radio shortcut">
           <button data-demo="channels" aria-pressed="false" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h1m4 0h13M3 12h1m4 0h13M3 19h1m4 0h10"/></svg><span>Find a saved channel</span><kbd>✱</kbd></button>
           <button data-demo="controls" aria-pressed="false" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 17h10m4 0h4M7 3h4v6H7zM13 14h4v6h-4z"/></svg><span>Adjust squelch or step</span><kbd>F</kbd></button>
@@ -38,7 +38,7 @@
           <button data-demo="banks" aria-pressed="false" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h15v12H3z M6 8h9 M6 12h6 M7 20h15V8"/></svg><span>Channel bank</span><kbd>M</kbd><kbd>6</kbd></button>
         </div>
         <p class="fineprint">Try the keys here with four sample channels. No cable needed.</p>
-        <div class="explore"><a href="docs.html#doc-lab">Install the beta →</a><a href="/lab/#apps">Explore apps →</a></div>
+        <div class="explore"><a href="?demo=pulse">Run Pulse →</a><a href="docs.html#doc-lab">Install the beta →</a><a href="/lab/#apps">Explore apps →</a></div>
       </div>
       <section class="device" id="simulator" tabindex="-1" aria-label="Interactive ClearWave radio">
         <svg class="waves" viewBox="0 0 640 680" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
@@ -81,11 +81,15 @@
     </section>
 
       <details class="tune" id="inputs" aria-label="Simulated conditions" inert>
-        <summary>Keyboard &amp; simulator controls</summary>
+        <summary>Keyboard, live profile &amp; simulator controls</summary>
         <div class="knobs">
         <p class="keys"><kbd>Enter</kbd> Menu <kbd>Esc</kbd> Back <kbd>↑</kbd><kbd>↓</kbd> Step <kbd>S</kbd> Scan <kbd>F</kbd> Tune <kbd>*</kbd> Channels</p>
         <label>Signal <input id="signal" type="range" min="0" max="8" value="5"> <output id="signal-value" for="signal">5 / 8</output></label>
         <label>Battery <input id="battery" type="range" min="0" max="100" value="74"> <output id="battery-value" for="battery">74%</output></label>
+        <p>Load local modules into the Apps menu. <a href="?local=1">Start with empty slots</a></p>
+        <input aria-label="Local app packages" id="modules" type="file" accept=".cwa" multiple>
+        <p id="module-result" role="status"></p>
+        <p id="profile" style="font-variant-numeric:tabular-nums"></p>
         <span class="actions">
           <button class="link" id="screenshot">Save screen</button>
           <button class="link" id="save-settings">Save settings</button>
@@ -96,6 +100,20 @@
         </div>
       </details>
 
+    <section id="preview" class="runtime-preview" aria-labelledby="preview-title">
+      <div>
+        <p class="eyebrow">API 5 · Browser preview</p>
+        <h2 id="preview-title">Try a development app</h2>
+        <p>Use simulated signals and the keypad above. No cable or radio needed. The beta.11 installer supports API 1–2.</p>
+        <a href="docs.html#doc-build">Read the SDK guide →</a>
+      </div>
+      <form method="get">
+        <label for="demo-picker">Choose an example</label>
+        <select id="demo-picker" name="demo"><option value="pulse">Pulse · Tone meter and log</option></select>
+        <p id="demo-help">Press 1 for live stats, M to open the log, M again to save and 2 to return.</p>
+        <button type="submit">Run in simulator ↗</button>
+      </form>
+    </section>
     <section class="first-steps" aria-label="Get started">
       <a href="docs.html#doc-start"><small>01 &nbsp; Try it</small><strong>Find your first channel →</strong><span>A short exercise with the simulator above.</span></a>
       <a href="docs.html#doc-lab"><small>02 &nbsp; Install</small><strong>Check your radio →</strong><span>Confirm the V3 board and plan a backup before installing.</span></a>

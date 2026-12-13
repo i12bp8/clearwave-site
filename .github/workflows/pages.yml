@@ -32,12 +32,24 @@ jobs:
         with:
           repository: ${{ github.repository_owner }}/clearwave-firmware
           ref: refs/tags/${{ steps.release.outputs.tag }}
+          path: released-firmware
+          persist-credentials: false
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/clearwave-firmware
+          ref: 6918d87901856fb54ad20193b9d4d381502b09ec
           path: firmware-source
           persist-credentials: false
       - uses: actions/checkout@v7.0.1
         with:
           repository: ${{ github.repository_owner }}/clearwave-apps
-          ref: refs/heads/main
+          ref: eca7db52160a051403e7850ea0d15dfc20c7fba4
+          path: reviewed-apps
+          persist-credentials: false
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/clearwave-apps
+          ref: c456326cecbc77dbd048e38c5855894efa766a6b
           path: apps-source
           persist-credentials: false
       - uses: actions/setup-node@v7.2.0
@@ -55,7 +67,7 @@ jobs:
           CHROMIUM: google-chrome
         run: |
           if [ "$BASE" = / ]; then BASE=""; fi
-          python3 build.py firmware-source apps-source release work --test --owner "$OWNER" --base "$BASE"
+          python3 build.py firmware-source apps-source release work --released-firmware released-firmware --reviewed-apps reviewed-apps --test --owner "$OWNER" --base "$BASE"
       - uses: actions/upload-pages-artifact@v5.0.0
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:

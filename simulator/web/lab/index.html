@@ -111,7 +111,7 @@
             <div class="actions"><button id="leftover-delete" class="action"></button><button id="leftover-copy" class="minor">Save a copy first</button><button id="leftover-later" class="minor">Not now</button></div>
             <p id="leftover-status" class="note" role="status" hidden></p>
           </div>
-          <p>Start with the base firmware and add only what you use. Apps stay on your radio after a restart.</p>
+          <p>The install catalog below is for beta.11. <a href="../#preview">Try development apps in the simulator →</a></p>
           <ol class="app-steps">
             <li><strong>Connect</strong>Open <a href="#remote">Remote</a> with ClearWave running.</li>
             <li><strong>Install</strong>Choose a trusted app here and confirm in Lab.</li>
@@ -145,11 +145,11 @@
         <section id="create" hidden>
           <div class="sdk-hero">
             <div>
-              <p class="eyebrow">ClearWave SDK</p>
+              <p class="eyebrow">ClearWave SDK · API 5</p>
               <h2>Build an app for your radio.</h2>
               <p>Apps are small native Rust programs with the keypad, the 128 × 64 display, the receiver and the audio sampler at hand. Make a decoder, a meter, a band tool or a game, then share it with everyone.</p>
               <div class="sdk-actions">
-                <a class="action" href="/apps/clearwave-sdk.zip" download>Download SDK ↓</a>
+                <a class="action" href="/apps/clearwave-sdk.zip" download>Download SDK 5 ↓</a>
                 <a class="minor" href="/docs.html#doc-build">API reference →</a>
                 <a class="minor" href="https://github.com/i12bp8/clearwave-apps">Browse app sources ↗</a>
               </div>
@@ -179,25 +179,29 @@ fn main(r: Radio) {
             </figure>
           </div>
 
+          <p class="note"><strong>API 5 preview</strong> · <a href="../?demo=pulse">Launch Pulse →</a> Press 1 to profile the meter or M to hand the reading to Pulse.Log. Use the browser for API 3–5 apps. The installer remains on beta.11.</p>
           <ol class="sdk-steps">
             <li><strong>Start a project</strong><p>Unzip the SDK and create a starter with your GitHub name.</p><code>python3 tools/clearapp.py new Meter --github you</code></li>
             <li><strong>Build a package</strong><p>Rust 1.92 with the <code>thumbv6m-none-eabi</code> target and GNU Arm binutils.</p><code>tools/build_apps.sh</code></li>
-            <li><strong>Try it</strong><p>Under <a href="#apps">Apps</a>, open <em>Test a local app</em> and choose the .cwa from <code>target/app-candidates</code>. Run it in the simulator, then install it on your radio.</p></li>
+            <li><strong>Try it</strong><p>Under <a href="#apps">Apps</a>, open <em>Test a local app</em> and choose the .cwa from <code>target/app-candidates</code>. Run it in the simulator. The beta.11 installer supports API 1–2.</p></li>
             <li><strong>Share it</strong><p>Open a pull request on <a href="https://github.com/i12bp8/clearwave-apps">clearwave-apps</a>. Reviewed apps join the catalog and run in the simulator.</p></li>
           </ol>
 
           <h3 class="sdk-title">What an app can use</h3>
           <div class="sdk-api">
+            <article><strong>Modules &amp; messages</strong><p>Split a project across slots and pass a 24-byte message between stages.</p><code>next_module · post · take</code></article>
+            <article><strong>Audio &amp; DSP</strong><p>Capture blocks of 32 samples and measure the power at a chosen frequency.</p><code>stream · tone_power</code></article>
+            <article><strong>Events &amp; profiling</strong><p>Wait for a signal peak or timer. Check sampled stack space and overruns.</p><code>watch · timer · wait_ready · profile</code></article>
             <article><strong>Display</strong><p>Draw text in three fonts, fill shapes and present the frame.</p><code>clear · text · fill · present</code></article>
             <article><strong>Keys and time</strong><p>Read every key, including both side keys. Wait or keep time in milliseconds.</p><code>key · delay_ms · now_ms</code></article>
             <article><strong>Receiver</strong><p>Tune 18–1300 MHz in FM, AM or USB and read signal strength.</p><code>tune · rssi · speaker · frequency</code></article>
             <article><strong>Audio</strong><p>Sample received audio at your own rate for decoders and scopes.</p><code>audio_open · audio_sample · Sampler</code></article>
             <article><strong>Broadcast FM</strong><p>Tune 87.5–108 MHz broadcast radio and check for a locked station.</p><code>broadcast · broadcast_locked</code></article>
-            <article><strong>Storage</strong><p>Keep 32 bytes of settings across restarts and read packaged assets.</p><code>load · save · asset_read</code></article>
+            <article><strong>Storage</strong><p>Keep 32 bytes of settings. API 5 adds named files in free slot space. Updates erase files.</p><code>load · save_named · mount</code></article>
           </div>
 
           <div class="sdk-notes">
-            <p><strong>Small by design.</strong> Code fits in 4 KiB of RAM, assets in about 4 KiB. State lives on the stack; static variables are refused at link time.</p>
+            <p><strong>Choose a memory layout.</strong> Classic apps run in 4 KiB. Big modules support static data and up to 9 KiB of RAM. Code and assets share 8,093 bytes per big module.</p>
             <p><strong>Trusted native code.</strong> Apps run with full hardware access. Review the source and build it yourself. <a href="/docs.html#doc-apps">Read the app guide →</a></p>
           </div>
         </section>

@@ -64,7 +64,8 @@ const server = createServer(async (req, res) => {
   if (testCatalog && packages.has(route)) return res.writeHead(200).end(packages.get(route));
   // Every archived release: firmware/<tag>/ holds the same three files.
   const archived = route.match(/^\/(firmware\/v\d+\.\d+\.\d+(?:-beta\.\d+)?\/(?:release\.json|clearwave-native(?:-tx)?\.bin))$/);
-  const file = files.get(route) ?? (archived && [archived[1], "application/octet-stream"]);
+  const example = route.match(/^\/(examples\/(?:catalog\.json|[a-z0-9-]+\.cwa))$/);
+  const file = files.get(route) ?? (example && [example[1], "application/octet-stream"]) ?? (archived && [archived[1], "application/octet-stream"]);
   if (!file) return res.writeHead(404).end();
   try {
     const path = file[0];
@@ -728,6 +729,29 @@ try {
   await retry(() => evaluate('document.querySelector("#sim-status")?.dataset.ready === "true"'));
   assert.match(await evaluate('document.querySelector("#sim-status").textContent'), /Test Two from your computer is running/);
   assert.equal(await evaluate('localStorage.getItem("clearwave.sim.run")'), null);
+  if (process.env.CW_TEST_DEMOS) {
+    await evaluate('location.href="/?demo=pulse"');
+    await retry(() => evaluate('location.search === "?demo=pulse" && document.querySelector("#profile")?.textContent.includes("slot 1")'));
+    assert.ok(await evaluate('document.querySelector("#demo-picker").options.length > 5'));
+    await evaluate(`document.querySelector('[data-key="10"]').click()`);
+    await retry(() => evaluate('document.querySelector("#profile").textContent.includes("slot 2")'));
+  }
+  if (process.env.CW_TEST_PULSE) {
+    const moduleBytes = async name => (await readFile("target/app-candidates/pulse-" + name + ".cwa")).toString("base64");
+    const scope = await moduleBytes("scope"), log = await moduleBytes("log");
+    await evaluate(`localStorage.setItem("clearwave.sim.run", JSON.stringify({name:"Pulse.Scope", data:${JSON.stringify(scope)}, at:Date.now()})); location.href="/?local=1"`);
+    await retry(() => evaluate('location.search === "?local=1" && document.querySelector("#profile")?.textContent.includes("slot 1")'));
+    await evaluate(`(async () => {
+      const dt = new DataTransfer(), picker = document.querySelector("#modules");
+      dt.items.add(new File([Uint8Array.from(atob("${log}"), c => c.charCodeAt(0))], "pulse-log.cwa"));
+      picker.files = dt.files;
+      await picker.onchange();
+      document.querySelector('[data-key="10"]').click();
+    })()`);
+    await retry(() => evaluate('document.querySelector("#profile").textContent.includes("slot 2")'));
+    await evaluate(`document.querySelector('[data-key="2"]').click()`);
+    await retry(() => evaluate('document.querySelector("#profile").textContent.includes("slot 1")'));
+  }
   await evaluate('location.href="/"');
   await retry(() => evaluate('document.querySelector("#sim-status")?.dataset.ready === "true"'));
   if (!preview) {

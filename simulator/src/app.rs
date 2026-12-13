@@ -6,7 +6,11 @@
 //!
 //! The simulated receiver hears a station on Ridge (145.525 MHz) and four
 //! broadcast stations. Nothing here transmits.
-use clearwave_ui::app::{CODE_BASE, HEADER_BYTES, Header, STORE_BYTES};
+#[path = "runtime.rs"]
+mod runtime;
+use clearwave_ui::app::{CODE_BASE, HEADER_BYTES, STORE_BYTES};
+
+use clearwave_ui::app::Header;
 use clearwave_ui::{Framebuffer, draw_text, fill_rect};
 
 /// Apps kept in the simulated flash.
@@ -14,7 +18,9 @@ pub const MAX_APPS: usize = 8;
 pub const PACKAGE_MAX: usize = 0x2000;
 
 pub struct Library {
-    packages: [[u8; PACKAGE_MAX]; MAX_APPS],
+    pub services: clearwave_ui::app::runtime::Services,
+    headers: [Option<Header>; MAX_APPS],
+    packages: [[u8; PACKAGE_MAX]; MAX_APPS + 1],
     stores: [[u8; STORE_BYTES]; MAX_APPS],
     pub len: usize,
 }
@@ -22,7 +28,9 @@ pub struct Library {
 impl Library {
     pub const fn new() -> Self {
         Self {
-            packages: [[0xFF; PACKAGE_MAX]; MAX_APPS],
+            services: clearwave_ui::app::runtime::Services::new(),
+            headers: [None; MAX_APPS],
+            packages: [[0xFF; PACKAGE_MAX]; MAX_APPS + 1],
             stores: [[0xFF; STORE_BYTES]; MAX_APPS],
             len: 0,
         }
@@ -30,7 +38,7 @@ impl Library {
 
     /// Room for the next package, for the host to copy into.
     pub fn staging(&mut self) -> *mut u8 {
-        self.packages[self.len.min(MAX_APPS - 1)].as_mut_ptr()
+        self.packages[self.len.min(MAX_APPS)].as_mut_ptr()
     }
 
     /// Accept the staged package when its header and checksums hold.
@@ -51,12 +59,14 @@ impl Library {
         if (0..self.len).any(|i| self.header(i as u8).is_some_and(|o| o.name == h.name)) {
             return false;
         }
+        self.packages[self.len][len..].fill(0xff);
+        self.headers[self.len] = Some(h);
         self.len += 1;
         true
     }
 
     pub fn header(&self, slot: u8) -> Option<Header> {
-        parse(self.packages.get(usize::from(slot))?)
+        *self.headers.get(usize::from(slot))?
     }
 
     pub fn title(&self, slot: u8) -> Option<[u8; 16]> {
@@ -65,10 +75,9 @@ impl Library {
 }
 
 fn parse(package: &[u8]) -> Option<Header> {
-    let raw: &[u8; HEADER_BYTES] = package.get(..HEADER_BYTES)?.try_into().ok()?;
-    let h = Header::parse(raw).ok()?;
+    let h = Header::parse(package.get(..HEADER_BYTES)?.try_into().ok()?).ok()?;
     let end = HEADER_BYTES + usize::from(h.asset_len) + h.code_len as usize;
-    (end <= package.len()).then_some(h)
+    (end == package.len()).then_some(h)
 }
 
 fn parts<'a>(package: &'a [u8], h: &Header) -> (&'a [u8], &'a [u8]) {
@@ -82,7 +91,13 @@ fn parts<'a>(package: &'a [u8], h: &Header) -> (&'a [u8], &'a [u8]) {
 const RAM_BYTES: usize = 0x4000;
 /// The API table and its entry points live in an otherwise unused region.
 const API_TABLE: u32 = 0x3000_0000;
-const API_CALLS: u32 = 21;
+/// API 5 appends one service dispatcher after the original 42 calls.
+const API_CALLS: u32 = 43;
+const API_LEVEL: u32 = 5;
+/// The frame, mapped for the level 3 `frame` call.
+const FRAME_BASE: u32 = 0x3000_2000;
+const PRESS: u16 = 1 << 8;
+const RELEASE: u16 = 2 << 8;
 const TRAP: u32 = 0x3000_0100;
 /// Returning here means `main` returned.
 const EXIT: u32 = 0x3000_0F00;
@@ -105,9 +120,23 @@ pub enum State {
 pub struct Inputs {
     pub now: u32,
     pub signal: u8,
+    pub battery: u8,
+    /// The owner's band profile and time limit, for simulated transmission.
+    pub tx_region: clearwave_ui::bandplan::Region,
+    pub tx_timeout_ms: u32,
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct Tx {
+    pub on_air: bool,
+    until: u64,
+    cut: bool,
+    allowed: Option<bool>,
+    asking: bool,
 }
 
 pub struct Machine {
+    runtime: runtime::Runtime,
     r: [u32; 16],
     n: bool,
     z: bool,
@@ -119,9 +148,23 @@ pub struct Machine {
     origin: u32,
     keys: [u8; 8],
     queued: usize,
+    events: [u16; 16],
+    pending: usize,
+    /// While `event` waits: the cycle count it gives up at.
+    waiting: Option<u64>,
+    battery: u8,
+    tx_region: clearwave_ui::bandplan::Region,
+    tx_timeout_ms: u32,
+    pub tx: Tx,
+    bk: [u16; 128],
+    frame_ptr: *mut Framebuffer,
+    /// The lowest address the stack may reach.
+    floor: u32,
     pub slot: u8,
     pub state: State,
     pub presented: bool,
+    /// Where the app stopped, for diagnostics.
+    pub fault: u32,
     tuned: u32,
     start_frequency: u32,
     signal: u8,
@@ -139,9 +182,13 @@ struct Port {
 impl Machine {
     pub fn launch(library: &Library, slot: u8, now: u32, frequency: u32) -> Option<Self> {
         let package = library.packages.get(usize::from(slot))?;
-        let h = parse(package)?;
+        let h = library.header(slot)?;
         let (_, code) = parts(package, &h);
         let mut m = Self {
+            runtime: runtime::Runtime {
+                minimum: u32::MAX,
+                ..Default::default()
+            },
             r: [0; 16],
             n: false,
             z: false,
@@ -152,9 +199,20 @@ impl Machine {
             origin: now,
             keys: [0; 8],
             queued: 0,
+            events: [0; 16],
+            pending: 0,
+            waiting: None,
+            battery: 74,
+            tx_region: clearwave_ui::bandplan::Region::None,
+            tx_timeout_ms: 60_000,
+            tx: Tx::default(),
+            bk: [0; 128],
+            frame_ptr: core::ptr::null_mut(),
+            floor: CODE_BASE + 0x1000,
             slot,
             state: State::Running,
             presented: false,
+            fault: 0,
             tuned: frequency,
             start_frequency: frequency,
             signal: 0,
@@ -168,7 +226,14 @@ impl Machine {
         };
         m.ram[..code.len()].copy_from_slice(code);
         m.r[0] = API_TABLE;
-        m.r[13] = CODE_BASE + RAM_BYTES as u32;
+        // As on the radio: a big app's stack starts below the firmware's
+        // statics, a classic app's at the top of the simulated RAM.
+        m.r[13] = if h.ram_len > 0 {
+            0x2000_3880
+        } else {
+            CODE_BASE + RAM_BYTES as u32
+        };
+        m.floor = CODE_BASE + if h.ram_len > 0 { h.ram_len } else { 0x1000 };
         m.r[14] = EXIT | 1;
         m.r[15] = CODE_BASE + h.entry;
         Some(m)
@@ -179,6 +244,13 @@ impl Machine {
             self.keys[self.queued] = code;
             self.queued += 1;
         }
+        // A click is a press and a release for level 3 events.
+        for e in [PRESS | u16::from(code), RELEASE | u16::from(code)] {
+            if self.pending < self.events.len() {
+                self.events[self.pending] = e;
+                self.pending += 1;
+            }
+        }
     }
 
     fn now_ms(&self) -> u32 {
@@ -188,6 +260,18 @@ impl Machine {
     /// Run until the app's clock reaches the host clock.
     pub fn run(&mut self, library: &mut Library, frame: &mut Framebuffer, input: Inputs) {
         self.signal = input.signal;
+        if self.runtime.tuned
+            && library.services.watching()
+            && !self.tx.on_air
+            && self.runtime.rate == 0
+            && !self.runtime.tap
+        {
+            library.services.observe(self.rssi());
+        }
+        self.battery = input.battery;
+        self.tx_region = input.tx_region;
+        self.tx_timeout_ms = input.tx_timeout_ms;
+        self.frame_ptr = frame;
         let behind = input.now.wrapping_sub(self.now_ms());
         if behind > 250 && behind < u32::MAX / 2 {
             // Too slow to keep up: let the app's time run behind, not stall.
@@ -200,7 +284,9 @@ impl Machine {
                 break;
             }
             budget -= 1;
+            let pc = self.r[15];
             if let Err(()) = self.step(library, frame) {
+                self.fault = pc;
                 self.stop(frame);
             }
         }
@@ -244,7 +330,7 @@ impl Machine {
         if addr >= API_TABLE && addr + size <= API_TABLE + 4 + 4 * API_CALLS && addr % size == 0 {
             let offset = addr - API_TABLE;
             let word = if offset < 4 {
-                u32::from(clearwave_ui::app::API_LEVEL)
+                API_LEVEL
             } else {
                 TRAP + (offset / 4 - 1) * 2 + 1
             };
@@ -253,6 +339,14 @@ impl Machine {
                 1 => shifted & 0xFF,
                 2 => shifted & 0xFFFF,
                 _ => shifted,
+            });
+        }
+        if let Some(i) = self.frame_index(addr, size) {
+            let b = self.frame_bytes();
+            return Ok(match size {
+                1 => b[i].into(),
+                2 => u16::from_le_bytes([b[i], b[i + 1]]).into(),
+                _ => u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]),
             });
         }
         if addr == SYST_CVR {
@@ -280,6 +374,12 @@ impl Machine {
 
     fn write(&mut self, addr: u32, size: u32, value: u32) -> Result<(), ()> {
         self.cycles += 1;
+        if let Some(i) = self.frame_index(addr, size) {
+            let bytes = value.to_le_bytes();
+            self.frame_bytes()[i..i + size as usize].copy_from_slice(&bytes[..size as usize]);
+            self.presented = true;
+            return Ok(());
+        }
         if let Some(i) = self.ram_index(addr, size) {
             let bytes = value.to_le_bytes();
             self.ram[i..i + size as usize].copy_from_slice(&bytes[..size as usize]);
@@ -308,6 +408,10 @@ impl Machine {
     }
 
     fn slice(&self, addr: u32, len: usize) -> Option<core::ops::Range<usize>> {
+        // Rust passes empty slices with a placeholder pointer.
+        if len == 0 {
+            return Some(0..0);
+        }
         let start = addr.wrapping_sub(CODE_BASE) as usize;
         (start <= RAM_BYTES && len <= RAM_BYTES - start).then_some(start..start + len)
     }
@@ -328,11 +432,21 @@ impl Machine {
         library: &mut Library,
         frame: &mut Framebuffer,
     ) -> Result<(), ()> {
+        self.tx_guard();
+        self.runtime.calls = self.runtime.calls.wrapping_add(1);
+        self.runtime.minimum = self
+            .runtime
+            .minimum
+            .min(self.r[13].saturating_sub(self.floor));
         let a0 = self.r[0];
         let mut result = 0;
         match index {
             0 => result = self.now_ms(),
-            1 => self.cycles += u64::from(a0.min(60_000)) * HZ_PER_MS,
+            1 => {
+                let elapsed = u64::from(a0.min(10_000)) * HZ_PER_MS;
+                self.cycles += elapsed;
+                self.runtime.waited = self.runtime.waited.wrapping_add(elapsed as u32);
+            }
             2 => {
                 if self.queued > 0 {
                     result = self.keys[0].into();
@@ -374,12 +488,24 @@ impl Machine {
             7 => {
                 let ok = (1_800_000..=130_000_000).contains(&a0) && self.r[1] & 0xFF <= 4;
                 if ok {
+                    self.runtime.tuned = true;
                     self.tuned = a0;
                 }
                 result = ok.into();
             }
-            8 => result = self.rssi().into(),
-            9 | 10 | 12 | 22 => {}
+            8 => {
+                let raw = self.rssi();
+                library.services.observe(raw);
+                result = raw.into();
+            }
+            9 | 20 => {}
+            10 => self.runtime.tap = true,
+            12 => {
+                self.runtime.tap = false;
+                self.runtime.rate = 0;
+            }
+            11 if self.runtime.rate != 0 => result = 2048,
+            15 if self.runtime.rate != 0 || self.tx.on_air => result = 0,
             11 => {
                 let tone = if self.hears() {
                     let phase = (self.cycles / 48) % 1000;
@@ -419,11 +545,263 @@ impl Machine {
                     0
                 }
             }
+            42 => result = self.service(library)?,
+            21..=41 => match self.level3(index, frame)? {
+                Some(r) => result = r,
+                // Still waiting: run this call again on the next step.
+                None => return Ok(()),
+            },
             _ => return Err(()),
         }
         self.r[0] = result;
         self.r[15] = self.r[14] & !1;
         Ok(())
+    }
+
+    fn frame_index(&self, addr: u32, size: u32) -> Option<usize> {
+        let offset = addr.wrapping_sub(FRAME_BASE);
+        (!self.frame_ptr.is_null() && offset < 1024 && offset + size <= 1024)
+            .then_some(offset as usize)
+    }
+
+    fn frame_bytes(&mut self) -> &mut [u8; 1024] {
+        // SAFETY: set by `run` to the frame it was given for this slice; the
+        // Framebuffer is a transparent wrapper around its page bytes.
+        unsafe { &mut *self.frame_ptr.cast::<[u8; 1024]>() }
+    }
+
+    fn plot(frame: &mut Framebuffer, x: i32, y: i32, ink: u32) {
+        if !(0..128).contains(&x) || !(0..64).contains(&y) {
+            return;
+        }
+        let (x, y) = (x as usize, y as usize);
+        let on = match ink {
+            0 => false,
+            1 => true,
+            _ => !frame.pixel(x, y),
+        };
+        fill_rect(frame, x, y, 1, 1, on);
+    }
+
+    fn tx_guard(&mut self) {
+        if self.tx.on_air && self.cycles >= self.tx.until {
+            self.tx.on_air = false;
+            self.tx.cut = true;
+        }
+    }
+
+    fn next_event(&mut self) -> Option<u16> {
+        (self.pending > 0).then(|| {
+            let e = self.events[0];
+            self.events.copy_within(1.., 0);
+            self.pending -= 1;
+            e
+        })
+    }
+
+    /// Level 3 calls. `None` means the call is waiting and must run again.
+    fn level3(&mut self, index: u32, frame: &mut Framebuffer) -> Result<Option<u32>, ()> {
+        self.tx_guard();
+        let (a0, a1, a2, a3) = (self.r[0], self.r[1], self.r[2], self.r[3]);
+        let byte = |v: u32| (v & 0xFF) as i32;
+        Ok(Some(match index {
+            21 => {
+                if let Some(e) = self.next_event() {
+                    self.waiting = None;
+                    return Ok(Some(e.into()));
+                }
+                let deadline = *self
+                    .waiting
+                    .get_or_insert(self.cycles + u64::from(a0) * HZ_PER_MS);
+                if self.cycles >= deadline {
+                    self.waiting = None;
+                    return Ok(Some(0));
+                }
+                self.cycles += HZ_PER_MS;
+                return Ok(None);
+            }
+            22 => {
+                Self::plot(frame, byte(a0), byte(a1), a2 & 0xFF);
+                0
+            }
+            23 => {
+                let ink = self.arg(4)? & 0xFF;
+                let (mut x, mut y, x1, y1) = (byte(a0), byte(a1), byte(a2), byte(a3));
+                let (dx, dy) = ((x1 - x).abs(), -(y1 - y).abs());
+                let (sx, sy) = (if x < x1 { 1 } else { -1 }, if y < y1 { 1 } else { -1 });
+                let mut err = dx + dy;
+                loop {
+                    Self::plot(frame, x, y, ink);
+                    if x == x1 && y == y1 {
+                        break;
+                    }
+                    let e2 = 2 * err;
+                    if e2 >= dy {
+                        err += dy;
+                        x += sx;
+                    }
+                    if e2 <= dx {
+                        err += dx;
+                        y += sy;
+                    }
+                }
+                0
+            }
+            24 => {
+                for y in byte(a1)..byte(a1) + byte(a3) {
+                    for x in byte(a0)..byte(a0) + byte(a2) {
+                        Self::plot(frame, x, y, 2);
+                    }
+                }
+                0
+            }
+            25 => {
+                let (bits, ink) = (self.arg(4)?, self.arg(5)? & 0xFF);
+                let (w, h) = (byte(a2) as usize, byte(a3) as usize);
+                let stride = w.div_ceil(8);
+                let range = self.slice(bits, stride * h).ok_or(())?;
+                for row in 0..h {
+                    for col in 0..w {
+                        if self.ram[range.start + row * stride + col / 8] & (0x80 >> (col % 8)) != 0
+                        {
+                            Self::plot(frame, byte(a0) + col as i32, byte(a1) + row as i32, ink);
+                        }
+                    }
+                }
+                0
+            }
+            26 => {
+                // Measure by drawing into a scratch frame: exact for every font.
+                let range = self.slice(a1, (a2 & 0xFF) as usize).ok_or(())?;
+                let mut scratch = Framebuffer::new();
+                draw_text(&mut scratch, 0, 0, a0 as u8, &self.ram[range], true);
+                (0..128usize)
+                    .rev()
+                    .find(|&x| (0..64).any(|y| scratch.pixel(x, y)))
+                    .map_or(0, |x| x as u32 + 1)
+            }
+            27 => FRAME_BASE,
+            28 => match a0 & 0x7F {
+                0x67 => self.rssi().into(),
+                r => self.bk[r as usize].into(),
+            },
+            29 => {
+                let (reg, value) = (a0 & 0x7F, (a1 & 0xFFFF) as u16);
+                let refused = match reg {
+                    0x36 => value != 0,
+                    0x33 => value & 0x20 != 0,
+                    0x38 | 0x39 | 0x30 => self.tx.on_air,
+                    _ => false,
+                };
+                if !refused {
+                    self.bk[reg as usize] = value;
+                }
+                (!refused).into()
+            }
+            30 => {
+                let (start, step, out, count, settle) =
+                    (a0, a1, a2, a3 & 0xFFFF, self.arg(4)? & 0xFFFF);
+                if self.tx.on_air {
+                    return Ok(Some(0));
+                }
+                let range = self.slice(out, count as usize * 2).ok_or(())?;
+                for i in 0..count {
+                    let f = start.wrapping_add(step.wrapping_mul(i));
+                    if !(1_800_000..=130_000_000).contains(&f) {
+                        return Ok(Some(i));
+                    }
+                    let near = f.abs_diff(RIDGE) <= 625 && self.signal > 0;
+                    let raw = 70
+                        + (self.noise() % 10) as u16
+                        + if near { u16::from(self.signal) * 24 } else { 0 };
+                    let at = range.start + i as usize * 2;
+                    self.ram[at..at + 2].copy_from_slice(&raw.to_le_bytes());
+                    self.cycles += u64::from(settle) * 48 + 400;
+                }
+                count
+            }
+            31 => {
+                self.cycles += u64::from(a1 & 0xFFFF) * HZ_PER_MS;
+                0
+            }
+            32 => u32::from(self.battery) << 16 | (650 + u32::from(self.battery) * 190 / 100),
+            33 => 0,
+            34 => match self.noise() ^ self.cycles as u32 {
+                0 => 1,
+                x => x,
+            },
+            35 => self.cycles as u32,
+            36 => self.r[13].saturating_sub(self.floor),
+            37 => return Ok(self.tx_begin(a0, frame)),
+            38 | 39 => 0,
+            40 => {
+                self.tx.on_air = false;
+                if core::mem::take(&mut self.tx.cut) {
+                    2
+                } else {
+                    0
+                }
+            }
+            41 => {
+                if self.tx.on_air {
+                    1
+                } else if self.tx.cut {
+                    2
+                } else {
+                    0
+                }
+            }
+            _ => return Err(()),
+        }))
+    }
+
+    /// Simulated transmission: the owner's prompt, band profile, battery and
+    /// time limit apply as on the radio. Nothing is sent.
+    fn tx_begin(&mut self, frequency: u32, frame: &mut Framebuffer) -> Option<u32> {
+        if self.tx.on_air {
+            return Some(1);
+        }
+        if self.tx.allowed.is_none() {
+            if !self.tx.asking {
+                self.tx.asking = true;
+                self.pending = 0;
+                fill_rect(frame, 0, 0, 128, 64, false);
+                draw_text(frame, 2, 4, 1, b"This app", true);
+                draw_text(frame, 2, 20, 1, b"wants to transmit", true);
+                draw_text(frame, 2, 34, 0, b"SIMULATED: NOTHING IS SENT", true);
+                fill_rect(frame, 0, 55, 128, 9, true);
+                draw_text(frame, 2, 57, 0, b"M ALLOW    EXIT DENY", false);
+                self.presented = true;
+            }
+            while let Some(e) = self.next_event() {
+                match e {
+                    0x101 => self.tx.allowed = Some(true),
+                    0x102 => self.tx.allowed = Some(false),
+                    _ => continue,
+                }
+                break;
+            }
+            if self.tx.allowed.is_none() {
+                self.cycles += HZ_PER_MS;
+                return None;
+            }
+            self.tx.asking = false;
+            self.queued = 0;
+            self.pending = 0;
+        }
+        if self.tx.allowed != Some(true) {
+            return Some(4);
+        }
+        if clearwave_ui::bandplan::check(self.tx_region, frequency).is_err() || self.battery == 0 {
+            return Some(5);
+        }
+        self.runtime.rate = 0;
+        self.runtime.tap = false;
+        self.runtime.tuned = false;
+        self.tx.on_air = true;
+        self.tx.cut = false;
+        self.tx.until = self.cycles + u64::from(self.tx_timeout_ms) * HZ_PER_MS;
+        Some(0)
     }
 
     fn hears(&self) -> bool {
@@ -504,6 +882,9 @@ impl Machine {
             return self.call((pc - TRAP) / 2, library, frame);
         }
         if pc == EXIT {
+            if let Some(next) = self.runtime.next.take() {
+                return self.next_module(library, next);
+            }
             self.state = State::Finished;
             return Ok(());
         }

@@ -31,7 +31,7 @@ cp simulator/web/lab/{index.html,lab.css,lab.mjs,viewer.mjs,studio.mjs} "$output
 cp simulator/web/flasher/{serial,protocol,notes}.mjs "$output/lab/"
 # Only the exact packages approved after private testing can reach Lab.
 mkdir -p "$output/apps"
-python3 tools/app_release.py --stage "$output/apps"
+python3 tools/app_release.py --stage "$output/apps" --reviewed-dir "${CW_REVIEWED_APPS:-target/app-candidates}"
 python3 tools/sdk_archive.py "$output/apps/clearwave-sdk.zip"
 # Only stage the exact candidate reviewed for the current installer.
 release=simulator/web/firmware/release.json

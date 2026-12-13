@@ -225,15 +225,22 @@ export async function pack(name,program,base,digest) {
   return data;
 }
 
+// Classic apps: levels 1-5, at most 4092 bytes of code. Big apps (flag 1,
+// level 4+) store code and assets in one slot around the settings store and
+// declare a RAM image of at most 9 KiB.
 export function validPackage(bytes, title) {
-  if (bytes.length < 65 || bytes.length > 8156) return false;
+  if (bytes.length < 65 || bytes.length > 64 + 8096) return false;
   const view = new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
   const u32 = offset => view.getUint32(offset,true);
   const code = u32(8), assets = view.getUint16(16,true);
+  const level = view.getUint16(6,true), flags = view.getUint16(18,true), ram = u32(56);
+  const fits = flags === 1
+    ? level >= 4 && code + assets + 3 <= 8096 && ram >= code && ram <= 0x2400
+    : flags === 0 && ram === 0 && code <= 4092;
   const name = new TextDecoder().decode(bytes.subarray(32,48)).split("\0")[0];
-  return u32(0) === 0x31415743 && [0x00010001, 0x00020001].includes(u32(4)) && name === title &&
+  return u32(0) === 0x31415743 && view.getUint16(4,true) === 1 && level >= 1 && level <= 5 && fits && name === title &&
     /^[ -~]{1,16}$/.test(name) && bytes.subarray(32+name.length,48).every(v=>v===0) &&
-    code > 0 && code <= 4092 && assets <= 4000 && bytes.length === 64 + code + assets &&
+    code > 0 && assets <= 4000 && bytes.length === 64 + code + assets &&
     u32(24) < code && !(u32(24) & 1) && u32(28) === 0x20000000 &&
     crc(bytes.subarray(0,60)) === u32(60) && crc(bytes.subarray(64,64+assets)) === u32(20) &&
     crc(bytes.subarray(64+assets)) === u32(12);

@@ -40,15 +40,19 @@ async function start() {
     } catch { return null; }
   }
 
-  async function loadApps() {
+  async function loadApps(folder = "apps", selected) {
+    let apps = selected;
+    if (!apps) {
     const response = await fetch(new URL("apps/catalog.json", import.meta.url), { cache: "no-cache" });
     if (!response.ok) return 0;
-    const { apps = [] } = await response.json();
+    apps = (await response.json()).apps;
+    }
     let added = 0;
     for (const app of apps) {
       try {
-        const file = await fetch(new URL("apps/" + app.file, import.meta.url));
-        if (!file.ok || !/^[a-z0-9-]+\.cwa$/.test(app.file)) continue;
+        if (!/^[a-z0-9-]+\.cwa$/.test(app.file)) continue;
+        const file = await fetch(new URL(folder + "/" + app.file, import.meta.url));
+        if (!file.ok) continue;
         const bytes = new Uint8Array(await file.arrayBuffer());
         const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
           .map(b => b.toString(16).padStart(2, "0")).join("");
@@ -104,6 +108,7 @@ async function start() {
     shortcuts.forEach((button, i) => button.setAttribute("aria-pressed", String(selected === i + 1)));
     const message = hint === 140 ? "An app is running on the emulated radio. Its keys work as on your handset. EXIT leaves most apps."
       : hint === 141 ? "The app stopped. EXIT returns to Apps."
+      : hint === 142 ? "The app is transmitting in simulation. Nothing is sent. Your band, power and time limit apply."
       : hint === 120 ? "Simulation only. Release PTT in Hold mode or tap again in OnePush. No microphone or radio is used."
       : hint === 135 ? "Cable import is available on the radio. This preview cannot access a cable."
       : hint === 137 ? "First start on a real radio: M erases the old data and starts on PMR446, keeping calibration. EXIT asks again next time."
@@ -291,9 +296,65 @@ async function start() {
     });
   });
   // The local package goes first, so it wins over a catalog app of the same name.
-  const local = takeLocalApp();
-  try { await loadApps(); } catch { /* The radio still works without apps. */ }
+  const params = new URLSearchParams(location.search);
+  const demo = params.get("demo");
+  const select = byId("demo-picker");
+  const help = byId("demo-help");
+  const pulseHelp = help.textContent;
+  let local = demo ? null : takeLocalApp();
+  try {
+    const response = await fetch(new URL("examples/catalog.json", import.meta.url), {cache:"no-cache"});
+    if (!response.ok) throw new Error("Examples unavailable");
+    const {apps} = await response.json();
+    for (const app of apps) {
+      if (!app.id.startsWith("pulse-")) select.add(new Option(app.name, app.id));
+    }
+    select.onchange = () => {
+      help.textContent = select.value === "pulse" ? pulseHelp :
+        apps.find(a => a.id === select.value)?.description || "Choose a preview.";
+    };
+    if (demo) {
+      select.value = demo;
+      select.onchange();
+      const ids = demo === "pulse" ? ["pulse-scope", "pulse-log"] : [demo];
+      const selected = ids.map(id => apps.find(a => a.id === id));
+      if (selected.every(Boolean) && await loadApps("examples", selected) === ids.length) {
+        local = {slot:0, name:selected[0].name};
+      }
+    }
+  } catch {
+    byId("preview").hidden = true;
+  }
+  if (!demo && !params.has("local")) {
+    try { await loadApps(); } catch { /* Keep the radio usable offline. */ }
+  }
   draw();
+  const picker = byId("modules");
+  picker.onchange = async () => {
+    const files = [...picker.files];
+    picker.disabled = true;
+    let loaded = 0;
+    try {
+      for (const file of files) {
+        if (file.size > 8192 || wasm.cw_app_count() >= 8) continue;
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        new Uint8Array(wasm.memory.buffer, wasm.cw_app_buffer(), bytes.length).set(bytes);
+        if (wasm.cw_app_add(bytes.length)) loaded++;
+      }
+    } finally {
+      picker.disabled = false;
+      picker.value = "";
+      byId("module-result").textContent = `Loaded ${loaded} of ${files.length}. ${8 - wasm.cw_app_count()} slots free.` +
+        (loaded < files.length ? " Check package sizes, duplicates and API levels." : " Open Menu → 5 to launch.");
+    }
+  };
+  setInterval(() => {
+    const stat = wasm.cw_app_stat;
+    const slot = stat(0);
+    byId("profile").textContent = slot
+      ? `Model · slot ${slot} · ${stat(6)} B code · ${stat(2)} calls · ${stat(3) === 0xffffffff ? "—" : stat(3)} B minimum sampled free stack · ${stat(4)} audio overruns`
+      : "Launch an app to see its live profile.";
+  }, 250);
   byId("inputs").inert = false;
   byId("keys").inert = false;
   reset();
@@ -303,8 +364,10 @@ async function start() {
     wasm.cw_app_launch(local.slot);
     draw();
     guide();
-    status.textContent = local.name + " from your computer is running. It stays in this tab only. EXIT leaves most apps.";
+    status.textContent = demo ? local.name + " · " + help.textContent : local.name + " from your computer is running. It stays in this tab only. EXIT leaves most apps.";
     byId("simulator").scrollIntoView({ block: "center" });
+  } else if (demo) {
+    status.textContent = "Could not load this preview. Choose another example below.";
   } else if (local) {
     status.textContent = "That package could not run here. Check that it was built with the ClearWave SDK.";
   }

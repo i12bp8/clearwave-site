@@ -41,10 +41,10 @@ the browser. Backups stay on your computer. The experimental firmware has limite
 
 ## Run locally
 
-Check out the site, the firmware release tag and the apps main branch in sibling directories. Put the three public assets for that tag in `release/`. Install Rust 1.92.0 with the Wasm and ARM targets, GNU Arm binutils, Python 3.11+, Node 24 and Chromium.
+Use the firmware and app revisions pinned in .github/workflows/pages.yml for the simulator and SDK. Check out the current firmware release tag as released-firmware and the reviewed app revision as reviewed-apps. Put the three public assets for that tag in `release/`. Install Rust 1.92.0 with the Wasm and ARM targets, GNU Arm binutils, Python 3.11+, Node 24 and Chromium.
 
 ```sh
-python3 build.py ../clearwave-firmware ../clearwave-apps release work --owner OWNER --test
+python3 build.py ../clearwave-firmware ../clearwave-apps release work --released-firmware released-firmware --reviewed-apps reviewed-apps --owner OWNER --test
 python3 -m http.server 8000 --bind 127.0.0.1 --directory work/target/clearwave-simulator
 ```
 
@@ -52,9 +52,9 @@ Open [Radio Lab](http://127.0.0.1:8000/lab/). Use a new work directory for each 
 
 ## How updates land
 
-The Pages workflow checks on pushes to main, twice an hour and on manual runs. It resolves the latest published stable release of `clearwave-firmware` once, checks out that exact tag and builds every reviewed app from `clearwave-apps/main`. The guide in `docs` and the browser simulator in `simulator/src` come from this repository. The simulator builds against the released firmware UI. It runs every catalog app on an emulated Cortex-M0+ with a model receiver. All three repositories share one GitHub owner. The first deployment requires a published firmware release. Until a stable release such as `v1.0.0` exists, the newest published experimental beta matching `vN.N.N-beta.N` is used.
+The Pages workflow checks on pushes to main, twice an hour and on manual runs. It resolves the latest published stable release of `clearwave-firmware` once, checks out that exact tag and builds the installer catalog from the pinned reviewed app revision. The guide in `docs` and the browser simulator in `simulator/src` come from this repository. The simulator and SDK use matching development revisions. Examples live under examples/ and remain separate from the installer catalog. It runs every catalog app on an emulated Cortex-M0+ with a model receiver. All three repositories share one GitHub owner. The first deployment requires a published firmware release. Until a stable release such as `v1.0.0` exists, the newest published experimental beta matching `vN.N.N-beta.N` is used.
 
-Only the current release is offered. Each release includes `release.json`, `clearwave-native.bin` and `clearwave-native-tx.bin`. The manifest must match the reviewed file in its tag byte for byte. The build checks both binaries, validates app headers and checksums, runs Chromium against a simulated radio and records the three revisions in `sources.json`. A failed run leaves the previous deployment in place.
+Only the current release is offered. Each release includes `release.json`, `clearwave-native.bin` and `clearwave-native-tx.bin`. The manifest must match the reviewed file in its tag byte for byte. The build checks both binaries, validates app headers and checksums, runs Chromium against a simulated radio and records the source revisions in `sources.json`. A failed run leaves the previous deployment in place.
 
 Choose GitHub Actions as the Pages source. Project hosting uses the repository path by default. Set the repository variable `PAGES_BASE` to `/` for a dedicated domain. Restrict the github-pages environment to main. Protect main in all three projects and require review for SDK, workflow and native-code changes. Keep release tags immutable. No cross-repository write token is needed.
 
