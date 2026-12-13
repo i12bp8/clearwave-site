@@ -556,6 +556,11 @@ try {
             // Accepted and ready in one USB read, as a real adapter delivers them.
             stream.enqueue(Uint8Array.from([...encode(0x7c90, Uint8Array.of(0,0,0)), ...encode(0x7c91, Uint8Array.of(3,0,0))]));
           } else if (type === 0x7c11) {
+            if (window.failBlock === (p[0] | p[1] << 8)) {
+              window.failedWrites++;
+              stream.enqueue(encode(0x7c92, Uint8Array.of(6, p[0], p[1])));
+              return;
+            }
             installed.push(...p.slice(4, 4 + p[2]));
             const next = p[0] + p[1] * 256 + p[2];
             stream.enqueue(encode(0x7c92, Uint8Array.of(3, next & 255, next >> 8)));
@@ -615,7 +620,13 @@ try {
     if (index === 0) {
       // Lab asks before installing; "Don't ask again" skips the question afterwards.
       await retry(() => evaluate('document.querySelector("#install-confirm").open'));
-      await evaluate('document.querySelector("#install-dont-ask").checked = true; document.querySelector("#install-confirm-ok").click()');
+      await evaluate('window.failBlock = 128; window.failedWrites = 0; document.querySelector("#install-dont-ask").checked = true; document.querySelector("#install-confirm-ok").click()');
+      await retry(() => evaluate('document.querySelector("#app-progress").textContent.includes("flash write failure at offset 128 of ")'));
+      assert.equal(await evaluate("window.failedWrites"), 1);
+      assert.equal(await evaluate("loaded.length"), 0);
+      assert.equal(await evaluate("installed.length"), 64 + 128);
+      // A new, explicitly requested install can succeed on the same connection.
+      await evaluate('delete window.failBlock; document.querySelector("#catalog button").click()');
     } else assert.equal(await evaluate('document.querySelector("#install-confirm").open'), false);
     await retry(() => evaluate(`document.querySelector("#app-progress").textContent.startsWith(${JSON.stringify(app.name + " installed")})`));
     const cwa = await readFile("simulator/web/apps/"+app.file);

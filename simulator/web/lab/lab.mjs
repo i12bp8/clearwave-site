@@ -312,7 +312,7 @@ const APP_STATUS = {
   2: "The radio could not read this app. It may need a newer ClearWave.",
   4: "Install cancelled on the radio.",
   5: "No free app slot. Update an existing title or use a radio with space.",
-  6: "Transfer stopped, and nothing was installed. The radio gives up on its own after five seconds; then try again.",
+  6: "The radio could not write the app to flash. Installation stopped.",
   8: "The app did not verify on the radio and was not added.",
 };
 function canInstall(name) {
@@ -720,7 +720,10 @@ async function installApp(app, built = null) {
     if (session !== cable) return say("Radio disconnected. Nothing was installed.");
     const approved = await link.next(0x7c91, 10000);
     if (!approved) return say("No answer from the radio. Nothing was installed.");
-    if (approved[0] !== 3) return say(APP_STATUS[approved[0]] ?? "The radio did not install the app.");
+    if (approved[0] !== 3) {
+      if (approved[0] === 6 && session === cable) await readInventory();
+      return say(APP_STATUS[approved[0]] ?? "The radio did not install the app.");
+    }
     for (let offset = 0; offset < stream.length; offset += 128) {
       if (session !== cable) return say("Radio disconnected. Transfer stopped.");
       const chunk = stream.subarray(offset, offset + 128);
@@ -730,13 +733,21 @@ async function installApp(app, built = null) {
       payload.set(chunk, 4);
       // A lost acknowledgement is answered by sending the same block again:
       // the radio accepts a block it already has without writing it twice.
-      let ack = null;
-      for (let attempt = 0; attempt < 3 && !ack && session === cable; attempt++) {
-        const reply = await exchange(encode(0x7c11, payload), 0x7c92, 2500);
-        if (reply?.length === 3 && reply[0] === 3 && (reply[1] | reply[2] << 8) === offset + chunk.length) ack = reply;
-        else if (reply) break;
+      let reply = null;
+      for (let attempt = 0; attempt < 3 && !reply && session === cable; attempt++) {
+        reply = await exchange(encode(0x7c11, payload), 0x7c92, 2500);
       }
-      if (!ack) return say(APP_STATUS[6]);
+      if (!reply) return say("The radio did not acknowledge the block. Transfer stopped.");
+      if (reply.length !== 3) return say("Unexpected reply from the radio. Transfer stopped.");
+      const next = reply[1] | reply[2] << 8;
+      if (reply[0] === 6) {
+        // A failed update may already have erased the old copy.
+        if (session === cable) await readInventory();
+        return say(`The radio reported a flash write failure at offset ${next} of ${stream.length} bytes. Installation stopped.`);
+      }
+      if (reply[0] !== 3 || next !== offset + chunk.length) {
+        return say("Unexpected reply from the radio. Transfer stopped.");
+      }
       say(`Installing ${app.name}… ${Math.round((offset + chunk.length) * 100 / stream.length)} %`);
     }
     if (session !== cable) return say("Radio disconnected. Check the app on the radio.");
