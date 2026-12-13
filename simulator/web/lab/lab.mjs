@@ -304,6 +304,7 @@ let localPackage = null;
 let selection = 0;
 function localState() {
   $("local-clear").hidden = !localPackage;
+  $("local-run").disabled = !localPackage;
   $("local-install").disabled = !localPackage || !viewer?.ready || !cable || installing || !canInstall(localPackage.name);
   $("local-install").textContent = localPackage && inventory?.names.includes(localPackage.name)
     ? "Replace for testing" : "Install for testing";
@@ -335,6 +336,17 @@ $("local-file").onchange = async () => {
   } catch {
     if (id === selection) $("local-info").textContent = "Invalid app package. Nothing was sent.";
   }
+};
+// Hand the package to the simulator page through local storage; it reads
+// and deletes it on load, so nothing stays behind.
+$("local-run").onclick = () => {
+  if (!localPackage) return;
+  try {
+    let binary = "";
+    for (const b of localPackage.data) binary += String.fromCharCode(b);
+    localStorage.setItem("clearwave.sim.run", JSON.stringify({ name: localPackage.name, data: btoa(binary), at: Date.now() }));
+    window.open(new URL("../", location.href), "_blank", "noopener");
+  } catch { $("local-info").textContent = "Browser storage is unavailable, so the simulator cannot open this package."; }
 };
 $("local-install").onclick = () => {
   if (localPackage) installApp(localPackage, localPackage.data, true);

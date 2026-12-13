@@ -130,10 +130,11 @@
           <p class="note">Apps have full access to your radio. Install only apps you trust.</p>
           <details id="private-test">
             <summary>Test a local app</summary>
-            <p>Open one trusted .cwa file to inspect it here. It stays in this tab and never joins the catalog. Installing writes it to the connected radio.</p>
+            <p>Open one trusted .cwa file. Run it in the browser simulator, or install it on the connected radio. It never joins the catalog.</p>
             <div class="actions">
               <button id="choose-package" class="minor">Choose file</button>
               <input id="local-file" type="file" accept=".cwa" hidden>
+              <button id="local-run" class="minor" disabled>Run in simulator</button>
               <button id="local-install" class="action" disabled>Install for testing</button>
               <button id="local-clear" class="minor" hidden>Clear</button>
             </div>
@@ -149,6 +150,7 @@
               <p>Apps are small native Rust programs with the keypad, the 128 × 64 display, the receiver and the audio sampler at hand. Make a decoder, a meter, a band tool or a game, then share it with everyone.</p>
               <div class="sdk-actions">
                 <a class="action" href="/apps/clearwave-sdk.zip" download>Download SDK ↓</a>
+                <a class="minor" href="/docs.html#doc-build">API reference →</a>
                 <a class="minor" href="https://github.com/i12bp8/clearwave-apps">Browse app sources ↗</a>
               </div>
             </div>
@@ -180,7 +182,7 @@ fn main(r: Radio) {
           <ol class="sdk-steps">
             <li><strong>Start a project</strong><p>Unzip the SDK and create a starter with your GitHub name.</p><code>python3 tools/clearapp.py new Meter --github you</code></li>
             <li><strong>Build a package</strong><p>Rust 1.92 with the <code>thumbv6m-none-eabi</code> target and GNU Arm binutils.</p><code>tools/build_apps.sh</code></li>
-            <li><strong>Test on your radio</strong><p>Under <a href="#apps">Apps</a>, open <em>Test a local app</em> and choose the .cwa from <code>target/app-candidates</code>.</p></li>
+            <li><strong>Try it</strong><p>Under <a href="#apps">Apps</a>, open <em>Test a local app</em> and choose the .cwa from <code>target/app-candidates</code>. Run it in the simulator, then install it on your radio.</p></li>
             <li><strong>Share it</strong><p>Open a pull request on <a href="https://github.com/i12bp8/clearwave-apps">clearwave-apps</a>. Reviewed apps join the catalog and run in the simulator.</p></li>
           </ol>
 

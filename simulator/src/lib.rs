@@ -615,6 +615,24 @@ mod wasm {
         unsafe { (*SIM.0.get()).apps.staging() }
     }
 
+    /// Open the app in `slot` from the Apps menu, as M on the radio would.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn cw_app_launch(slot: u32) -> bool {
+        // SAFETY: the single-threaded Wasm export has exclusive access.
+        let sim = unsafe { &mut *SIM.0.get() };
+        if slot as usize >= sim.apps.len {
+            return false;
+        }
+        sim.apply(Some(clearwave_ui::RadioRequest::LaunchApp(slot as u8)));
+        sim.running.is_some()
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn cw_app_count() -> u32 {
+        // SAFETY: shared access during this synchronous export.
+        unsafe { (*SIM.0.get()).apps.len as u32 }
+    }
+
     #[unsafe(no_mangle)]
     pub extern "C" fn cw_app_add(len: u32) -> bool {
         // SAFETY: the single-threaded Wasm export has exclusive access.

@@ -22,6 +22,24 @@ async function start() {
 
   // Install every catalog app into the simulated flash, checked against the
   // catalog's SHA-256. Apps run on an emulated Cortex-M0+, as on the radio.
+  // Radio Lab hands over a local package to try here. It is read once and
+  // never stored, so a reload shows only the catalog again.
+  const handoffKey = "clearwave.sim.run";
+  function takeLocalApp() {
+    let handoff;
+    try {
+      handoff = JSON.parse(localStorage.getItem(handoffKey));
+      localStorage.removeItem(handoffKey);
+    } catch { return null; }
+    if (!handoff || Date.now() - handoff.at > 10 * 60_000 || typeof handoff.data !== "string") return null;
+    try {
+      const bytes = Uint8Array.from(atob(handoff.data), c => c.charCodeAt(0));
+      if (bytes.length > 8192) return null;
+      new Uint8Array(wasm.memory.buffer, wasm.cw_app_buffer(), bytes.length).set(bytes);
+      return wasm.cw_app_add(bytes.length) ? { name: String(handoff.name).slice(0, 16), slot: wasm.cw_app_count() - 1 } : { name: String(handoff.name).slice(0, 16), slot: -1 };
+    } catch { return null; }
+  }
+
   async function loadApps() {
     const response = await fetch(new URL("apps/catalog.json", import.meta.url), { cache: "no-cache" });
     if (!response.ok) return 0;
@@ -272,11 +290,24 @@ async function start() {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
   });
+  // The local package goes first, so it wins over a catalog app of the same name.
+  const local = takeLocalApp();
   try { await loadApps(); } catch { /* The radio still works without apps. */ }
   draw();
   byId("inputs").inert = false;
   byId("keys").inert = false;
   reset();
+  if (local && local.slot >= 0) {
+    key(10);
+    key(5);
+    wasm.cw_app_launch(local.slot);
+    draw();
+    guide();
+    status.textContent = local.name + " from your computer is running. It stays in this tab only. EXIT leaves most apps.";
+    byId("simulator").scrollIntoView({ block: "center" });
+  } else if (local) {
+    status.textContent = "That package could not run here. Check that it was built with the ClearWave SDK.";
+  }
   status.dataset.ready = "true";
 }
 

@@ -679,6 +679,7 @@ try {
   await retry(() => evaluate('document.querySelector("#catalog button").textContent === "Install"'));
   assert.deepEqual((await evaluate("removed")).slice(0,17), [0, ...Buffer.from(catalog[0].name.padEnd(16,"\0"))]);
   await loadLocal(sample);
+  assert.equal(await evaluate('document.querySelector("#local-run").disabled'), false);
   await evaluate('window.confirm = () => false; document.querySelector("#local-install").click()');
   assert.equal(await evaluate('loaded.length'),3);
   await evaluate('window.confirm = () => true; document.querySelector("#local-install").click()');
@@ -721,6 +722,12 @@ try {
   assert.equal(await evaluate('document.querySelectorAll("#titles .entry").length'), 0);
   await evaluate('document.querySelector("#connect").click()');
   await retry(() => evaluate('!document.body.classList.contains("live") && !document.querySelector("#connect").disabled'));
+  // Lab hands a local package to the simulator once; it launches straight away.
+  const handoff = Buffer.from(packages.get("/apps/"+catalog[1].file)).toString("base64");
+  await evaluate(`localStorage.setItem("clearwave.sim.run", JSON.stringify({name:"Test Two", data:${JSON.stringify(handoff)}, at:Date.now()})); location.href="/"`);
+  await retry(() => evaluate('document.querySelector("#sim-status")?.dataset.ready === "true"'));
+  assert.match(await evaluate('document.querySelector("#sim-status").textContent'), /Test Two from your computer is running/);
+  assert.equal(await evaluate('localStorage.getItem("clearwave.sim.run")'), null);
   await evaluate('location.href="/"');
   await retry(() => evaluate('document.querySelector("#sim-status")?.dataset.ready === "true"'));
   if (!preview) {
