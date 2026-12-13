@@ -542,6 +542,6 @@ button.side-ptt[aria-pressed=true] { background:#e85e0c; }
 .runtime-preview button { background:#19292a; color:white; padding-inline:1.3rem }
 .runtime-preview button:hover { background:#225448 }
 #modules { max-width:100%; min-width:0 }
-@media(max-width:700px){ .runtime-preview { grid-template-columns:minmax(0,1fr); gap:1.4rem } }
+@media(max-width:700px){ .home main > section.runtime-preview { grid-template-columns:minmax(0,1fr); gap:1.4rem } }
 
 .home main > section.runtime-preview[hidden] { display:none }
