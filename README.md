@@ -66,6 +66,10 @@ Only the current release is offered. Each release includes `release.json`, `clea
 
 Choose GitHub Actions as the Pages source. Project hosting uses the repository path by default. Set the repository variable `PAGES_BASE` to `/` for a dedicated domain. Restrict the github-pages environment to main. Protect main in all three projects and require review for SDK, workflow and native-code changes. Keep release tags immutable. No cross-repository write token is needed.
 
+## Credits
+
+ClearWave builds on the research of **[F4HWN Fusion](https://github.com/armel/uv-k1-k5v3-firmware-custom)** by Armel F4HWN, muzkr and the Fusion contributors, and on earlier Quansheng work by Dual Tachyon, Egzumer, OneOfEleven and fagci. ClearWave keeps Fusion 7.0.0's memory layout and cable protocol, programs through Fusion's CHIRP driver, and Armel's [UV Studio](https://github.com/armel/armel.github.io/tree/main/uvstudio) shaped this site's installer and backups. See the firmware's [credits](https://github.com/i12bp8/clearwave-firmware/blob/main/docs/credits.md).
+
 ## Contributing
 
 [Report a problem or improve the site](CONTRIBUTING.md). Include the route,
