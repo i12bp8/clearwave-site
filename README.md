@@ -68,7 +68,7 @@ Choose GitHub Actions as the Pages source. Project hosting uses the repository p
 
 ## Credits
 
-ClearWave builds on the research of **[F4HWN Fusion](https://github.com/armel/uv-k1-k5v3-firmware-custom)** by Armel F4HWN, muzkr and the Fusion contributors, and on earlier Quansheng work by Dual Tachyon, Egzumer, OneOfEleven and fagci. ClearWave keeps Fusion 7.0.0's memory layout and cable protocol, programs through Fusion's CHIRP driver, and Armel's [UV Studio](https://github.com/armel/armel.github.io/tree/main/uvstudio) shaped this site's installer and backups. See the firmware's [credits](https://github.com/i12bp8/clearwave-firmware/blob/main/docs/credits.md).
+ClearWave builds on the research of **[F4HWN Fusion](https://github.com/armel/uv-k1-k5v3-firmware-custom)** by Armel F4HWN, muzkr and the Fusion contributors, and on earlier Quansheng work by Dual Tachyon, Egzumer, OneOfEleven and fagci. ClearWave stores its data in Fusion 7.0.0's format and speaks its cable protocol, its own CHIRP driver was written against that research, and Armel's [UV Studio](https://github.com/armel/armel.github.io/tree/main/uvstudio) shaped this site's installer and backups. See the firmware's [credits](https://github.com/i12bp8/clearwave-firmware/blob/main/docs/credits.md).
 
 ## Contributing
 

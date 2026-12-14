@@ -12,7 +12,7 @@ There are two ways to do it. The command-line tool is the most reliable. CHIRP's
 
 ## Recommended: the command-line tool
 
-Download [clearwave_chirp.py](https://raw.githubusercontent.com/i12bp8/clearwave-firmware/main/tools/clearwave_chirp.py). It finds the cable on its own. On first use it downloads Fusion's CHIRP driver from the official Fusion release and checks it against a pinned SHA-256. You don't need developer mode or **Load module**.
+Download [clearwave_chirp.py](https://raw.githubusercontent.com/i12bp8/clearwave-firmware/main/tools/clearwave_chirp.py). It finds the cable on its own. On first use it downloads ClearWave's own CHIRP driver from GitHub and checks it against a pinned SHA-256. You don't need developer mode or **Load module**.
 
 ```sh
 python3 clearwave_chirp.py export channels.csv     # the radio's channels as a CSV
@@ -25,19 +25,19 @@ python3 clearwave_chirp.py upload radio.img
 
 - **Scan lists:** `--scan-list N` (1–24) puts the imported channels in that list, and `--list-name` gives it up to three letters. Without it, new channels are not in any list and scans skip them.
 - **Airband:** channels between 108 and 137 MHz get the channel's TX lock automatically, so they stay receive-only.
-- **Lost blocks:** the cable sometimes drops a block. The tool sends it again, up to four times, instead of giving up.
+- **Lost blocks:** the cable sometimes drops a block. The driver sends it again, up to four times, instead of giving up.
 - **Check first:** add `--dry-run` to see the changes without writing.
 
 ## In CHIRP's window
 
-1. In CHIRP choose **Help → Developer mode**, restart, then **File → Load module** and select **f4hwn.chirp.v7.0.0.py** from the [official Fusion 7.0.0 release](https://github.com/armel/uv-k1-k5v3-firmware-custom/releases/tag/v7.0.0). Load it again each time you restart CHIRP. A driver runs code on your computer, so only load a trusted copy.
-2. Choose **Radio → Download from radio**. Select your cable, **Quansheng**, then **UV-K1 & UV-K5 V3 (F4HWN)**. Save this first download unchanged and edit a copy.
-3. Edit, then **Radio → Upload to radio**. The radio shows **Cable import**, then **Import complete**, and restarts.
+1. Download ClearWave's driver, [uvk5_clearwave.py](https://raw.githubusercontent.com/i12bp8/clearwave-firmware/main/tools/chirp-driver/uvk5_clearwave.py). A driver runs code on your computer, so only load a copy from this project.
+2. In CHIRP choose **Help → Developer mode**, restart, then **File → Load module** and select the driver. Load it again each time you restart CHIRP. Once CHIRP ships the driver, this step goes away.
+3. Choose **Radio → Download from radio**. Select your cable, **Quansheng**, then **UV-K5 V3 ClearWave**. Save this first download unchanged and edit a copy.
+4. Edit, then **Radio → Upload to radio**. The driver first checks the channels, then the radio shows **Cable import**, then **Import complete**, and restarts.
 
-Known issues in beta 14:
+The driver shows only the settings ClearWave uses, never touches calibration, sets the TX lock on airband channels and resends a block the cable drops. Set each channel's scan list in its **Properties**.
 
-- **Uploads can stop partway** with *Header short read* when the cable drops a block. The radio keeps showing *Ready for CHIRP*. Restart the radio and upload again, or use the command-line tool, which resends lost blocks.
-- **New channels in empty rows are skipped by scans**, even with a scan list set in CHIRP: the driver leaves unused bits set that ClearWave reads as "don't scan". You can still browse and tune them with **✱**. The command-line tool's `--scan-list` sets them correctly. A firmware fix is planned.
+Fusion's F4HWN driver also works, but it gives up on the first lost block and leaves new channels in empty rows marked as not scannable. Use ClearWave's driver.
 
 ## Build a listening list
 
