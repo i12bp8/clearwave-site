@@ -79,7 +79,8 @@ const server = createServer(async (req, res) => {
 });
 server.listen(0, "127.0.0.1");
 await once(server, "listening");
-const url = `http://127.0.0.1:${server.address().port}/`;
+// Start the empty Apps menu test with no preinstalled packages. The catalog tests below use the normal home URL.
+const url = `http://127.0.0.1:${server.address().port}/?local=1`;
 const browser = spawn(process.env.CHROMIUM || "chromium", [
   "--headless", "--no-first-run", "--disable-background-networking", "--disable-gpu",
   "--remote-debugging-port=0", `--user-data-dir=${profile}`, url,
