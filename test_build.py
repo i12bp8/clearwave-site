@@ -197,11 +197,12 @@ class SiteTests(unittest.TestCase):
 
     def test_pages_prefix(self):
         page = self.root / "index.html"
-        page.write_text('<a href="/lab">Lab</a><a href="https://example.org/">External</a>')
+        page.write_text('<a href="/?demo=spectrum">Spectrum</a><a href="/lab">Lab</a><a href="https://example.org/">External</a>')
         protocol = self.root / "radio.mjs"
         protocol.write_text('const version = last.split("/")[1]; fetch("/apps/catalog.json")')
         build.pages(self.root, "example", "/clearwave-site", {})
         self.assertIn('split("/")', protocol.read_text())
         self.assertIn('fetch("/clearwave-site/apps/catalog.json")', protocol.read_text())
+        self.assertIn('href="/clearwave-site/?demo=spectrum"', page.read_text())
         self.assertIn('href="/clearwave-site/lab/"', page.read_text())
         self.assertIn('href="https://example.org/"', page.read_text())

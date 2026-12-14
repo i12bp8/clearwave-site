@@ -200,7 +200,7 @@ def pages(output, owner, base, sources):
         # The site is authored at / and Pages may serve it under /repo/.
         # Restrict rewriting to URL sites. In particular, keep the bootloader
         # protocol's slash delimiter intact.
-        pattern = r'((?:href=|src=|from |fetch\(|\.href = )")/(?=[a-zA-Z]|")'
+        pattern = r'((?:href=|src=|from |fetch\(|\.href = )")/(?=[a-zA-Z?#]|")'
         text = re.sub(pattern, lambda m: m[1] + base + "/", text)
         text = text.replace(f'href="{base}/lab"', f'href="{base}/lab/"').replace(f'href="{base}/lab#', f'href="{base}/lab/#')
         path.write_text(text)
