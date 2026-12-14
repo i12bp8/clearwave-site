@@ -506,42 +506,52 @@ button.side-ptt[aria-pressed=true] { background:#e85e0c; }
 .prose :target,.prose [data-hit] { scroll-margin-top:6rem }
 .prose [data-hit] { background:#fff0d6; outline:4px solid #fff0d6 }
 
-.first-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; margin:clamp(2rem,5vw,4rem) 0 }
-.first-steps a { display:grid; align-content:start; gap:.65rem; padding:clamp(1rem,2vw,1.55rem); border:1px solid var(--line); border-radius:18px; text-decoration:none; color:var(--text); background:#fff }
-.first-steps a:hover,.first-steps a:focus-visible { border-color:#368474 }
-.first-steps a:last-child { background:#e9f2ee }
-.first-steps small { color:#286355; text-transform:uppercase; font-weight:700; letter-spacing:.08em }
-.first-steps strong { font-size:1.15rem; letter-spacing:-.03em }
-.first-steps span { color:var(--muted); line-height:1.5 }
-@media(max-width:740px) { .first-steps { grid-template-columns:1fr } }
-
-/* Home page rhythm: compact sections, one row of steps, a three-column FAQ. */
-.home main > section:not(.hero) { padding:clamp(2.25rem,4.5vw,3.75rem) 0 }
-.home main > section.first-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; margin:clamp(1.5rem,3vw,2.25rem) 0 0; padding:0 }
-.first-steps a { transition:border-color .15s, transform .15s, box-shadow .15s }
-.first-steps a:hover, .first-steps a:focus-visible { transform:translateY(-2px); box-shadow:0 10px 24px -18px rgba(20,40,34,.45) }
-.home main > section.project { display:block; border-top:1px solid var(--line) }
-.project header { display:flex; flex-wrap:wrap; align-items:end; justify-content:space-between; gap:1rem 2rem; margin-bottom:clamp(1.5rem,3vw,2.25rem) }
-.project header h2 { margin:0 }
-.project .cta { display:inline-flex; align-items:center; padding:.7rem 1.15rem; border-radius:10px; background:#171717; color:#fff; font-weight:600; text-decoration:none; white-space:nowrap }
-.project .cta:hover, .project .cta:focus-visible { background:#ef5c18 }
-.faq { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem }
-.faq article { padding:1.25rem 1.35rem; border:1px solid var(--line); border-radius:16px; background:#fff }
-.faq h3 { margin:0 0 .55rem; font-size:1.08rem; letter-spacing:-.02em }
-.faq p { margin:0; font-size:.95rem }
-@media (max-width:900px) { .faq { grid-template-columns:1fr } }
-@media (max-width:740px) { .home main > section.first-steps { grid-template-columns:1fr } }
-
-.home main > section.runtime-preview { display:grid; grid-template-columns:1fr 1fr; gap:2rem; background:#e2f1eb; padding:clamp(1.2rem,4vw,3rem); border-radius:1.3rem; margin-block:2rem; color:#19292a }
-.runtime-preview h2 { font-size:clamp(1.6rem,3vw,2.4rem); line-height:1.1; letter-spacing:-.04em; margin:.6rem 0 }
-.runtime-preview p { line-height:1.5; max-width:48ch }
-.runtime-preview form { min-width:0; align-self:center }
-.runtime-preview label { display:block; font-weight:600; margin-bottom:.55rem }
-.runtime-preview select,.runtime-preview button { border:1px solid #819f94; border-radius:.6rem; padding:.75rem; font:inherit; cursor:pointer }
-.runtime-preview select { width:100%; background:white; color:#19292a }
-.runtime-preview button { background:#19292a; color:white; padding-inline:1.3rem }
-.runtime-preview button:hover { background:#225448 }
 #modules { max-width:100%; min-width:0 }
-@media(max-width:700px){ .home main > section.runtime-preview { grid-template-columns:minmax(0,1fr); gap:1.4rem } }
+.app-launcher:not([hidden]) { display:flex; gap:.55rem; margin-top:1.3rem; scroll-margin-top:6rem }
+.app-launcher select, .app-launcher button { font:inherit; border-radius:.7rem; min-height:46px; padding:.65rem .95rem; cursor:pointer }
+.app-launcher select { flex:1; min-width:0; border:1px solid #bec3bf; background:white; color:var(--text); text-overflow:ellipsis }
+.app-launcher button { background:var(--text); color:white; border:0; font-weight:600 }
+.app-launcher button:disabled { background:#e1e4df; color:#545953; cursor:default }
+.app-launcher button:enabled:hover { background:#344c43 }
+@media (max-width:860px) {
+  .home .hero { grid-template-columns:minmax(0,1fr) }
+  .hero-copy { display:contents }
+  .hero-copy .eyebrow, .hero-copy h1, .hero-copy .lede, .app-launcher, .hero-copy .shortcuts { margin:0 }
+  .hero-copy .shortcuts { order:1 }
+}
 
-.home main > section.runtime-preview[hidden] { display:none }
+/* Shared navigation and reading width */
+.site-header { min-height:66px; padding-block:.8rem }
+.site-header nav { gap:.3rem }
+.site-header nav a, .site-header nav a:last-child { padding:.52rem .88rem; border-radius:.6rem; color:#4b5450; background:transparent }
+.site-header nav a:hover, .site-header nav a:last-child:hover { background:#e9ece8; color:#19292a }
+.site-header nav a[aria-current="page"] { color:#fff; background:#19292a }
+.home main > section.project { display:block; padding:2rem 0 }
+.project header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1.2rem }
+.project header h2 { margin:0; font-size:clamp(1.35rem,2.4vw,1.8rem) }
+.project header p { margin:.6rem 0 0; max-width:66ch; font-size:1rem }
+.home main a.cta { color:white; background:#19292a; padding:.8rem 1rem; border-radius:.65rem; text-decoration:none }
+.developer { grid-column:1/-1; min-width:0 }
+.developer p { font-size:.9rem; margin:.6rem 0 }
+.developer summary { padding:0 }
+.docs-layout { max-width:1110px; gap:clamp(2rem,6vw,5rem) }
+.prose { max-width:68ch }
+.prose h2,.flasher-intro h1 { font-size:clamp(2rem,3.8vw,3rem); line-height:1.1; letter-spacing:-.045em }
+.prose h3 { font-size:1.27rem; margin-top:2rem }
+.prose h4 { font-size:1.06rem }
+.prose section > p:first-of-type { font-size:1.05rem }
+.prose p,.prose li { line-height:1.65 }
+.prose section > ol { padding-left:1.55rem }
+.toc a[aria-current] { background:#e1eee8; color:#154b40 }
+.prose .eyebrow,.prose li::marker { color:#286355 }
+.flasher .step { border-radius:14px; box-shadow:none }
+.flasher-intro { margin-bottom:1.6rem }
+.flasher .step > h2 { font-size:clamp(1.4rem,2.6vw,1.9rem); letter-spacing:-.035em }
+.flasher .step p { max-width:65ch }
+@media(max-width:600px) {
+  .site-header { padding:.7rem .85rem; gap:.3rem }
+  .site-header nav { gap:0 }
+  .site-header nav a,.site-header nav a:last-child { padding:.45rem .48rem }
+  .wordmark { font-size:1.05rem; gap:.25rem }
+  .docs-layout { gap:1.5rem }
+}

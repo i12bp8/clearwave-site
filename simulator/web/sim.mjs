@@ -17,8 +17,8 @@ for (let i = 0; i < 32; i++) {
 async function start() {
   const response = await fetch(new URL("clearwave_simulator.wasm", import.meta.url));
   if (!response.ok) throw new Error(`Simulator download failed (${response.status})`);
-  const { instance } = await WebAssembly.instantiate(await response.arrayBuffer());
-  const wasm = instance.exports;
+  const { instance, module } = await WebAssembly.instantiate(await response.arrayBuffer());
+  let wasm = instance.exports;
 
   // Install every catalog app into the simulated flash, checked against the
   // catalog's SHA-256. Apps run on an emulated Cortex-M0+, as on the radio.
@@ -40,12 +40,12 @@ async function start() {
     } catch { return null; }
   }
 
-  async function loadApps(folder = "apps", selected) {
+  async function loadApps(folder = "apps", selected, target = wasm) {
     let apps = selected;
     if (!apps) {
-    const response = await fetch(new URL("apps/catalog.json", import.meta.url), { cache: "no-cache" });
-    if (!response.ok) return 0;
-    apps = (await response.json()).apps;
+      const response = await fetch(new URL("apps/catalog.json", import.meta.url), { cache: "no-cache" });
+      if (!response.ok) return 0;
+      apps = (await response.json()).apps;
     }
     let added = 0;
     for (const app of apps) {
@@ -57,8 +57,8 @@ async function start() {
         const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
           .map(b => b.toString(16).padStart(2, "0")).join("");
         if (digest !== app.sha256 || bytes.length > 8192) continue;
-        new Uint8Array(wasm.memory.buffer, wasm.cw_app_buffer(), bytes.length).set(bytes);
-        if (wasm.cw_app_add(bytes.length)) added++;
+        new Uint8Array(target.memory.buffer, target.cw_app_buffer(), bytes.length).set(bytes);
+        if (target.cw_app_add(bytes.length)) added++;
       } catch { /* Skip an app that cannot be fetched; the rest still load. */ }
     }
     return added;
@@ -72,9 +72,10 @@ async function start() {
 
   function tick() {
     const previous = wasm.cw_hint();
+    const slot = wasm.cw_app_stat(0);
     if (wasm.cw_tick(performance.now() >>> 0)) {
       draw();
-      if (previous !== wasm.cw_hint()) guide();
+      if (previous !== wasm.cw_hint() || slot !== wasm.cw_app_stat(0)) guide();
     }
   }
   setInterval(tick, 50);
@@ -87,6 +88,8 @@ async function start() {
     }
   }
 
+  let active = "";
+  let description = "";
   const hints = [
     "M opens the menu. M then 0 switches between A and B.",
     "M tunes. S pins or unpins. ✱ cycles Recent, Favorites and All.",
@@ -106,7 +109,9 @@ async function start() {
       : hint === 91 ? 6
       : [7, 8].includes(screen) ? 4 : screen;
     shortcuts.forEach((button, i) => button.setAttribute("aria-pressed", String(selected === i + 1)));
-    const message = hint === 140 ? "An app is running on the emulated radio. Its keys work as on your handset. EXIT leaves most apps."
+    const message = hint === 140 && active === "pulse" && wasm.cw_app_stat(0) === 2 ? "Press M to save, 1 to read, ✱ to erase or 2 to return to the meter."
+      : hint === 140 && description ? description
+      : hint === 140 ? "An app is running on the emulated radio. Its keys work as on your handset. EXIT leaves most apps."
       : hint === 141 ? "The app stopped. EXIT returns to Apps."
       : hint === 142 ? "The app is transmitting in simulation. Nothing is sent. Your band, power and time limit apply."
       : hint === 120 ? "Simulation only. Release PTT in Hold mode or tap again in OnePush. No microphone or radio is used."
@@ -299,33 +304,81 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const demo = params.get("demo");
   const select = byId("demo-picker");
-  const help = byId("demo-help");
-  const pulseHelp = help.textContent;
-  let local = demo ? null : takeLocalApp();
+  const form = byId("preview");
+  const open = form.querySelector("button");
+  const local = demo ? null : takeLocalApp();
+  const examples = new Map();
+
+
+  async function launch(id) {
+    const packages = examples.get(id);
+    if (!packages) {
+      status.textContent = "This app is unavailable. Choose another app.";
+      return;
+    }
+    open.disabled = select.disabled = true;
+    try {
+      if (active !== id) {
+        // Stage the whole suite before replacing the running simulator.
+        const next = new WebAssembly.Instance(module).exports;
+        if (await loadApps("examples", packages, next) !== packages.length) {
+          status.textContent = "Could not load the app. Check your connection and try again.";
+          return;
+        }
+        setPtt(false);
+        wasm = next;
+        active = id;
+      }
+      wasm.cw_reset();
+      inputs();
+      key(10);
+      key(5);
+      if (!wasm.cw_app_launch(0)) {
+        status.textContent = "Unable to start this app.";
+        return;
+      }
+      description = id === "pulse"
+        ? "Pulse measures a tone. Press 1 for stats or M to save a reading in the log."
+        : packages[0].name + " · " + packages[0].description;
+      draw();
+      guide();
+      status.textContent = description;
+      const url = new URL(location.href);
+      url.searchParams.set("demo", id);
+      url.hash = "";
+      history.replaceState(null, "", url);
+      const radio = byId("simulator");
+      radio.focus({preventScroll:true});
+      radio.scrollIntoView({block:"nearest"});
+    } finally {
+      open.disabled = select.disabled = false;
+    }
+  }
+
+  form.onsubmit = event => {
+    event.preventDefault();
+    launch(select.value);
+  };
+  select.onchange = () => { open.disabled = !select.value; };
   try {
     const response = await fetch(new URL("examples/catalog.json", import.meta.url), {cache:"no-cache"});
-    if (!response.ok) throw new Error("Examples unavailable");
-    const {apps} = await response.json();
-    for (const app of apps) {
-      if (!app.id.startsWith("pulse-")) select.add(new Option(app.name, app.id));
-    }
-    select.onchange = () => {
-      help.textContent = select.value === "pulse" ? pulseHelp :
-        apps.find(a => a.id === select.value)?.description || "Choose a preview.";
-    };
-    if (demo) {
-      select.value = demo;
-      select.onchange();
-      const ids = demo === "pulse" ? ["pulse-scope", "pulse-log"] : [demo];
-      const selected = ids.map(id => apps.find(a => a.id === id));
-      if (selected.every(Boolean) && await loadApps("examples", selected) === ids.length) {
-        local = {slot:0, name:selected[0].name};
+    if (response.ok) {
+      const {apps} = await response.json();
+      const log = apps.find(a => a.id === "pulse-log");
+      for (const app of apps.sort((a,b) => a.name.localeCompare(b.name))) {
+        if (app.id === "pulse-log") continue;
+        if (app.id === "pulse-scope" && log) {
+          examples.set("pulse", [app, log]);
+          select.add(new Option("Pulse · Tone meter and log", "pulse"));
+        } else {
+          examples.set(app.id, [app]);
+          select.add(new Option(app.name, app.id));
+        }
       }
+      form.hidden = !examples.size;
     }
-  } catch {
-    byId("preview").hidden = true;
-  }
-  if (!demo && !params.has("local")) {
+  } catch { /* The radio works without examples. */ }
+  if (!params.has("local")) {
     try { await loadApps(); } catch { /* Keep the radio usable offline. */ }
   }
   draw();
@@ -358,16 +411,18 @@ async function start() {
   byId("inputs").inert = false;
   byId("keys").inert = false;
   reset();
-  if (local && local.slot >= 0) {
+  if (demo) {
+    select.value = demo;
+    await launch(demo);
+  } else if (local && local.slot >= 0) {
     key(10);
     key(5);
     wasm.cw_app_launch(local.slot);
     draw();
     guide();
-    status.textContent = demo ? local.name + " · " + help.textContent : local.name + " from your computer is running. It stays in this tab only. EXIT leaves most apps.";
+    status.textContent = local.name + " from your computer is running. It stays in this tab only. EXIT leaves most apps.";
     byId("simulator").scrollIntoView({ block: "center" });
-  } else if (demo) {
-    status.textContent = "Could not load this preview. Choose another example below.";
+
   } else if (local) {
     status.textContent = "That package could not run here. Check that it was built with the ClearWave SDK.";
   }

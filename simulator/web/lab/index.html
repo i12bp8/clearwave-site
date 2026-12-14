@@ -20,7 +20,7 @@
   </header>
   <main id="main">
     <div class="mast">
-      <div><p class="eyebrow">Quansheng · UV-K5(8) V3</p><h1>Radio Lab<span>.</span></h1></div>
+      <div><h1>Radio Lab<span>.</span></h1></div>
       <button id="connect" class="action" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 3v5m6-5v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg><span>Connect radio</span></button>
     </div>
     <div id="notice" class="notice" role="alert" hidden>
@@ -31,7 +31,7 @@
       <a href="#remote">Remote</a><a href="#apps">Apps</a><a href="#create">Create</a><a href="#firmware">Firmware</a>
     </nav>
     <div id="welcome" hidden>
-      <h2>What’s on your radio?</h2>
+      <h2>Choose your setup</h2>
       <div class="paths">
         <article class="first">
           <svg viewBox="0 0 160 160" aria-hidden="true">
@@ -46,7 +46,7 @@
               <path d="M65 103h46m-46 6h46m-46 10h46m-46 8h46m-46 8h46" stroke-dasharray="9 3"/>
             </g>
           </svg>
-          <h3>New to ClearWave?</h3>
+          <h3>Install ClearWave</h3>
           <p>Check the <a href="/docs.html#doc-lab">installation guide</a> first. You’ll need a compatible V3 radio, a cable and a backup plan.</p>
           <a id="start-install" class="action" href="#firmware">Check availability →</a>
         </article>
@@ -61,12 +61,11 @@
               <path d="M78 86h6l6-9 5 16 5-7h4" fill="none" stroke="#e65a18" stroke-width="3"/>
             </g>
           </svg>
-          <h3>Already on ClearWave</h3>
+          <h3>Connect to ClearWave</h3>
           <p>Use receive-only mode with VOX off before connecting. If cable use has caused transmission, keep the radio off.</p>
           <button id="start-connect" class="action">Connect radio →</button>
         </article>
       </div>
-      <p class="tip">No radio handy? <a href="#apps">Browse apps</a> or <a href="#create">build your own</a> without a cable.</p>
     </div>
     <p id="status" role="status"></p>
     <div class="workspace">
@@ -111,12 +110,7 @@
             <div class="actions"><button id="leftover-delete" class="action"></button><button id="leftover-copy" class="minor">Save a copy first</button><button id="leftover-later" class="minor">Not now</button></div>
             <p id="leftover-status" class="note" role="status" hidden></p>
           </div>
-          <p>The install catalog below is reviewed for the current beta. <a href="../#preview">Try development apps in the simulator →</a></p>
-          <ol class="app-steps">
-            <li><strong>Connect</strong>Open <a href="#remote">Remote</a> with ClearWave running.</li>
-            <li><strong>Install</strong>Choose a trusted app here and confirm in Lab.</li>
-            <li><strong>Open</strong>Press <kbd>M</kbd> then <kbd>5</kbd> on the radio.</li>
-          </ol>
+          <p>Install a trusted app, then press <kbd>M</kbd> and <kbd>5</kbd> on your radio. <a href="../#preview">Try apps in the simulator →</a></p>
           <p class="note"><strong id="slots">Up to 64 apps</strong> · <span id="slots-note">Protected slots stay untouched</span></p>
           <details id="inventory" hidden><summary id="inventory-summary">Installed on this radio</summary><p class="note" id="remove-hint" role="status">Remove deletes an app and its settings from the radio.</p><ul id="titles"></ul></details>
           <div class="browse">
@@ -146,8 +140,8 @@
           <div class="sdk-hero">
             <div>
               <p class="eyebrow">ClearWave SDK · API 5</p>
-              <h2>Build an app for your radio.</h2>
-              <p>Apps are small native Rust programs with the keypad, the 128 × 64 display, the receiver and the audio sampler at hand. Make a decoder, a meter, a band tool or a game, then share it with everyone.</p>
+              <h2>Build a radio app</h2>
+              <p>Write an app in Rust and test it on the virtual radio. Start with the SDK or explore the examples.</p>
               <div class="sdk-actions">
                 <a class="action" href="/apps/clearwave-sdk.zip" download>Download SDK 5 ↓</a>
                 <a class="minor" href="/docs.html#doc-build">API reference →</a>
@@ -179,15 +173,17 @@ fn main(r: Radio) {
             </figure>
           </div>
 
-          <p class="note"><strong>API 5 preview</strong> · <a href="../?demo=pulse">Launch Pulse →</a> Press 1 to profile the meter or M to hand the reading to Pulse.Log. Use the browser for the development apps; the installer catalog stays reviewed.</p>
-          <ol class="sdk-steps">
-            <li><strong>Start a project</strong><p>Unzip the SDK and create a starter with your GitHub name.</p><code>python3 tools/clearapp.py new Meter --github you</code></li>
-            <li><strong>Build a package</strong><p>Rust 1.92 with the <code>thumbv6m-none-eabi</code> target and GNU Arm binutils.</p><code>tools/build_apps.sh</code></li>
-            <li><strong>Try it</strong><p>Under <a href="#apps">Apps</a>, open <em>Test a local app</em> and choose the .cwa from <code>target/app-candidates</code>. Run it in the simulator. The beta installer now supports API 1–5.</p></li>
-            <li><strong>Share it</strong><p>Open a pull request on <a href="https://github.com/i12bp8/clearwave-apps">clearwave-apps</a>. Reviewed apps join the catalog and run in the simulator.</p></li>
-          </ol>
-
-          <h3 class="sdk-title">What an app can use</h3>
+          <details class="lab-reference">
+            <summary>Build your first app</summary>
+            <ol class="sdk-steps">
+              <li><strong>Create a project</strong><p>Unzip the SDK and run this command from its root.</p><code>python3 tools/clearapp.py new Meter --github you</code></li>
+              <li><strong>Build</strong><p>Use Rust 1.92 with the thumbv6m-none-eabi target and GNU Arm binutils.</p><code>tools/build_apps.sh</code></li>
+              <li><strong>Test</strong><p>In <a href="#apps">Apps</a>, open Test a local app and choose your .cwa file from target/app-candidates.</p></li>
+              <li><strong>Share</strong><p>Submit your source for review on <a href="https://github.com/i12bp8/clearwave-apps">GitHub</a>.</p></li>
+            </ol>
+          </details>
+          <details class="lab-reference">
+            <summary>SDK features and memory limits</summary>
           <div class="sdk-api">
             <article><strong>Modules &amp; messages</strong><p>Split a project across slots and pass a 24-byte message between stages.</p><code>next_module · post · take</code></article>
             <article><strong>Audio &amp; DSP</strong><p>Capture blocks of 32 samples and measure the power at a chosen frequency.</p><code>stream · tone_power</code></article>
@@ -204,12 +200,12 @@ fn main(r: Radio) {
             <p><strong>Choose a memory layout.</strong> Classic apps run in 4 KiB. Big modules support static data and up to 9 KiB of RAM. Code and assets share 8,093 bytes per big module.</p>
             <p><strong>Trusted native code.</strong> Apps run with full hardware access. Review the source and build it yourself. <a href="/docs.html#doc-apps">Read the app guide →</a></p>
           </div>
+          </details>
         </section>
         <section id="firmware" hidden>
           <div class="fw-hero">
             <div>
-              <p class="eyebrow">Firmware</p>
-              <h2>Install ClearWave.</h2>
+              <h2>Install ClearWave</h2>
               <p>For the Quansheng UV-K5(8) V3 with a PY32F071 chip. The installer runs in Chrome or Edge, backs up your radio first and asks you to confirm on the keypad.</p>
             </div>
             <div id="release" class="fw-release" hidden>
@@ -220,6 +216,7 @@ fn main(r: Radio) {
             </div>
           </div>
           <p id="unavailable" class="note">No reviewed update is available in this build. The installer stays offline until the image passes review.</p>
+          <h3 class="check-heading">Before you install</h3>
           <ol class="fw-steps">
             <li><strong>Check your board</strong><p>A V3 with a PY32F071 and factory bootloader 7.00.07. The cable cannot identify the board. <a href="/docs.html#doc-lab">Compatibility guide →</a></p></li>
             <li><strong>Keep a backup</strong><p>A compatible backup from this exact radio is required. If the installer cannot read your firmware and you have no verified backup, stop here.</p></li>

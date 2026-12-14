@@ -1,30 +1,28 @@
 # Getting started
 
-ClearWave is open-source software for the **Quansheng UV-K5(8) V3**. The base firmware handles everyday tuning, channels and scanning. You can add community apps later.
-
-## Choose where to start
-
-- **Just looking?** Try the [simulator](https://i12bp8.github.io/clearwave-site/). Its four sample channels and signals run in your browser. Nothing connects to your radio.
-- **Ready to install?** Read [Check and install](lab.md) before connecting a cable. You’ll need the correct board, a backup and a recovery plan.
-- **Already running ClearWave?** [Add FM Radio](install-apps.md) or [build your own app](apps.md).
-
-## Three keys to remember
-
-**M** opens the menu and confirms a choice. **EXIT** goes back. **F** brings you home from a menu. When you see **M 5**, press M first, release it, then press 5.
-
-A frequency is a place on the dial. A channel is a saved frequency with a name and settings. A scan checks several places in turn and pauses when it hears activity.
+ClearWave is open-source firmware for the **Quansheng UV-K5(8) V3**. Start in the [simulator](https://i12bp8.github.io/clearwave-site/) with four sample channels. No cable is needed.
 
 ## Find your first channel
 
-1. Open the [simulator](https://i12bp8.github.io/clearwave-site/) and press **✱**.
-2. Move to **Lookout** with **↓** and press **M**.
-3. Press **↑** to move to the next saved channel. Press **✱** twice and **M** to return to Lookout. Repeat to switch back.
+1. Press **✱** on the virtual radio to open Channels.
+2. Select **Lookout** with **↓** and press **M**.
+3. Press **↑** to tune the next saved channel.
+
+**M** confirms a choice. **EXIT** goes back. **F** brings you home. When you see **M 5**, press and release M, then press 5.
+
+## Use your own radio
+
+- [Check compatibility and make a backup](lab.md) before connecting your radio.
+- [Add FM Radio](install-apps.md) if ClearWave is already installed.
+- [Build an app](apps.md) with the Rust SDK.
+
+## Channel numbers
 
 The number at the top of Channels is the saved memory number. To jump straight to Lookout, press **✱**, enter **21** and press **M**. Gaps are normal. A row’s position in the list can differ from its memory number.
 
 ## Scan and listen
 
-Press **M** then **4**, or use **S** on your keyboard. Select **Channels** and press **M**. The simulator has a station on Ridge. Turn the signal slider down to zero under Keyboard & simulator controls to see the scan move on.
+Press **M** then **4**, or use **S** on your keyboard. Select **Channels** and press **M**. The simulator has a station on Ridge. Turn the signal slider down to zero under Keyboard and simulator settings to see the scan move on.
 
 | Key | During a scan |
 | --- | --- |
@@ -47,7 +45,7 @@ Press **M 5**. A new radio shows *Install apps from Lab*. Follow [Add FM Radio](
 
 ## Keep simulator settings
 
-Open Keyboard & simulator controls and choose **Save settings**. The browser keeps two local copies so a damaged save can fall back to the previous one. Reset reloads saved preferences. Forget settings clears both copies and returns to defaults.
+Open Keyboard and simulator settings and choose **Save settings**. The browser keeps two local copies so a damaged save can fall back to the previous one. Reset reloads saved preferences. Forget settings clears both copies and returns to defaults.
 
 The simulator saves display, light, keypad, squelch, watch, scan options, custom range and favorites. A changed channel identity invalidates its pin. The newest 12 detections are saved with your preferences. Bank selection and current tuning are temporary. This browser control never writes to the connected radio.
 

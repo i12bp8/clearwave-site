@@ -730,9 +730,18 @@ try {
   assert.match(await evaluate('document.querySelector("#sim-status").textContent'), /Test Two from your computer is running/);
   assert.equal(await evaluate('localStorage.getItem("clearwave.sim.run")'), null);
   if (process.env.CW_TEST_DEMOS) {
-    await evaluate('location.href="/?demo=pulse"');
+    await evaluate('location.href="/"');
+    await retry(() => evaluate('document.querySelector("#sim-status")?.dataset.ready === "true" && document.querySelector("#demo-picker")?.value === ""'));
+    await labShot("home");
+    await evaluate(`(() => {
+      const picker = document.querySelector(".hero #demo-picker");
+      window.sameDocument = true;
+      picker.value = "pulse";
+      picker.dispatchEvent(new Event("change"));
+      picker.form.requestSubmit();
+    })()`);
     await retry(() => evaluate('location.search === "?demo=pulse" && document.querySelector("#profile")?.textContent.includes("slot 1")'));
-    assert.ok(await evaluate('document.querySelector("#demo-picker").options.length > 5'));
+    assert.ok(await evaluate('window.sameDocument && document.querySelector("#demo-picker").options.length > 5'));
     await evaluate(`document.querySelector('[data-key="10"]').click()`);
     await retry(() => evaluate('document.querySelector("#profile").textContent.includes("slot 2")'));
   }
@@ -873,6 +882,7 @@ try {
   assert.equal(await evaluate('document.querySelector("#library")'),null);
   await evaluate('location.href="/"');
   await retry(() => evaluate('document.querySelector("#sim-status")?.dataset.ready === "true"'));
+  await labShot("phone-home");
   await evaluate('location.href = "docs.html"');
   await retry(() => evaluate('document.querySelector(".toc a") !== null'));
   assert.equal(
@@ -883,6 +893,7 @@ try {
   assert.equal(await evaluate('document.title.includes("Documentation")'), true);
   assert.deepEqual(await evaluate('[...document.querySelectorAll("header nav a")].map((a) => a.textContent)'),
     navigation);
+  await labShot("phone-docs");
   if (preview) {
     console.log("Chromium verified Lab, virtual serial, the simulator, private app testing, phone layout, documentation and absence of an unreviewed installer.");
   } else {

@@ -28,17 +28,21 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="live-dot"></span> Quansheng UV-K5(8) V3</p>
         <h1 id="hero-title">Try ClearWave<span>.</span></h1>
-        <p class="lede">Tune and scan on a virtual handheld, then try the API 5 preview. Pulse measures a tone and sends the reading to a second app, all in your browser.</p>
+        <p class="lede">Tune a station, scan channels or open an app on the virtual radio. No cable needed.</p>
+        <form id="preview" class="app-launcher" hidden>
+          <select id="demo-picker" aria-label="Simulator app" required>
+            <option value="" selected disabled>Choose an app…</option>
+          </select>
+          <button type="submit" disabled>Open app</button>
+        </form>
         <div class="shortcuts" aria-label="Try a radio shortcut">
           <button data-demo="channels" aria-pressed="false" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h1m4 0h13M3 12h1m4 0h13M3 19h1m4 0h10"/></svg><span>Find a saved channel</span><kbd>✱</kbd></button>
           <button data-demo="controls" aria-pressed="false" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 17h10m4 0h4M7 3h4v6H7zM13 14h4v6h-4z"/></svg><span>Adjust squelch or step</span><kbd>F</kbd></button>
           <button data-demo="settings" aria-pressed="false" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM3 12h18M7 8h4M7 16h7"/></svg><span>Change display settings</span><kbd>M</kbd><kbd>3</kbd></button>
           <button data-demo="scan" aria-pressed="false" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v3m0 14v3M2 12h3m14 0h3M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 12l4-4"/></svg><span>Scan channels or a range</span><kbd>M</kbd><kbd>4</kbd></button>
-          <button data-demo="apps" aria-pressed="false" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>Find installed apps</span><kbd>M</kbd><kbd>5</kbd></button>
+          <button data-demo="apps" aria-pressed="false" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>Installed apps</span><kbd>M</kbd><kbd>5</kbd></button>
           <button data-demo="banks" aria-pressed="false" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h15v12H3z M6 8h9 M6 12h6 M7 20h15V8"/></svg><span>Channel bank</span><kbd>M</kbd><kbd>6</kbd></button>
         </div>
-        <p class="fineprint">Try the keys here with four sample channels. No cable needed.</p>
-        <div class="explore"><a href="?demo=pulse">Run Pulse →</a><a href="docs.html#doc-lab">Install the beta →</a><a href="/lab/#apps">Explore apps →</a></div>
       </div>
       <section class="device" id="simulator" tabindex="-1" aria-label="Interactive ClearWave radio">
         <svg class="waves" viewBox="0 0 640 680" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
@@ -81,15 +85,16 @@
     </section>
 
       <details class="tune" id="inputs" aria-label="Simulated conditions" inert>
-        <summary>Keyboard, live profile &amp; simulator controls</summary>
+        <summary>Keyboard and simulator settings</summary>
         <div class="knobs">
         <p class="keys"><kbd>Enter</kbd> Menu <kbd>Esc</kbd> Back <kbd>↑</kbd><kbd>↓</kbd> Step <kbd>S</kbd> Scan <kbd>F</kbd> Tune <kbd>*</kbd> Channels</p>
         <label>Signal <input id="signal" type="range" min="0" max="8" value="5"> <output id="signal-value" for="signal">5 / 8</output></label>
         <label>Battery <input id="battery" type="range" min="0" max="100" value="74"> <output id="battery-value" for="battery">74%</output></label>
-        <p>Load local modules into the Apps menu. <a href="?local=1">Start with empty slots</a></p>
+        <details class="developer"><summary>Local apps and live profile</summary><p>Load local modules into the Apps menu. <a href="?local=1">Start with empty slots</a></p>
         <input aria-label="Local app packages" id="modules" type="file" accept=".cwa" multiple>
         <p id="module-result" role="status"></p>
         <p id="profile" style="font-variant-numeric:tabular-nums"></p>
+        </details>
         <span class="actions">
           <button class="link" id="screenshot">Save screen</button>
           <button class="link" id="save-settings">Save settings</button>
@@ -100,47 +105,14 @@
         </div>
       </details>
 
-    <section id="preview" class="runtime-preview" aria-labelledby="preview-title">
-      <div>
-        <p class="eyebrow">API 5 · Browser preview</p>
-        <h2 id="preview-title">Try a development app</h2>
-        <p>Use simulated signals and the keypad above. No cable or radio needed. The installer ships the API 5 beta with FM Radio; this preview runs development apps in the browser.</p>
-        <a href="docs.html#doc-build">Read the SDK guide →</a>
-      </div>
-      <form method="get">
-        <label for="demo-picker">Choose an example</label>
-        <select id="demo-picker" name="demo"><option value="pulse">Pulse · Tone meter and log</option></select>
-        <p id="demo-help">Press 1 for live stats, M to open the log, M again to save and 2 to return.</p>
-        <button type="submit">Run in simulator ↗</button>
-      </form>
-    </section>
-    <section class="first-steps" aria-label="Get started">
-      <a href="docs.html#doc-start"><small>01 &nbsp; Try it</small><strong>Find your first channel →</strong><span>A short exercise with the simulator above.</span></a>
-      <a href="docs.html#doc-lab"><small>02 &nbsp; Install</small><strong>Check your radio →</strong><span>Confirm the V3 board and plan a backup before installing.</span></a>
-      <a href="/lab/#apps"><small>03 &nbsp; Make it yours</small><strong>Add apps →</strong><span>Pick what you need from the community catalog. Press M then 5 to open one.</span></a>
-    </section>
     <section class="project" aria-labelledby="project-title">
       <header>
         <div>
-          <p class="eyebrow">Experimental beta</p>
-          <h2 id="project-title">From the browser to your radio.</h2>
+          <h2 id="project-title">Use ClearWave on your radio</h2>
+          <p>Experimental beta for the UV-K5(8) V3 with a PY32F071. Check your board and back up your radio first.</p>
         </div>
-        <a class="cta" href="/lab/">Open Radio Lab →</a>
+        <a class="cta" href="docs.html#doc-lab">Check compatibility →</a>
       </header>
-      <div class="faq">
-        <article>
-          <h3>Will it run on my Quansheng?</h3>
-          <p>ClearWave targets the UV-K5(8) V3 with a PY32F071. Verify the board and factory bootloader before installing. Hardware testing is limited. Start with the <a href="docs.html#doc-lab">compatibility and backup guide</a>.</p>
-        </article>
-        <article>
-          <h3>What can I add?</h3>
-          <p>The base firmware starts with an empty Apps menu. Add only the <a href="/lab/#apps">community apps</a> you want. Every app in the catalog also runs in the simulator above.</p>
-        </article>
-        <article>
-          <h3>Can I build my own?</h3>
-          <p>Yes. Apps are small Rust programs written against the ClearWave SDK. Start a project in <a href="/lab/#create">Create</a>, then share it on <a href="https://github.com/i12bp8/clearwave-apps">GitHub</a>. Bug reports and guide fixes for the <a href="https://github.com/i12bp8/clearwave-firmware">firmware</a> and <a href="https://github.com/i12bp8/clearwave-site">website</a> help too.</p>
-        </article>
-      </div>
     </section>
   </main>
   <footer>

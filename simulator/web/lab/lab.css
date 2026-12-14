@@ -344,3 +344,33 @@ dialog.confirm .inline { display:flex; gap:.5rem; align-items:center; font-size:
 .fw-more input[type=file] { width:100%; margin-top:.4rem }
 @media (max-width:980px) { .fw-hero { grid-template-columns:1fr } .fw-steps { grid-template-columns:repeat(2,minmax(0,1fr)) } }
 @media (max-width:600px) { .fw-steps, .fw-more { grid-template-columns:1fr } }
+
+/* Keep the tool switcher and the current task together. */
+.mast { margin:2rem 0 1.1rem }
+.mast h1 { margin:0; font-size:clamp(2rem,4vw,3rem); letter-spacing:-.05em }
+.tabs { gap:.28rem; width:fit-content; max-width:100%; border:0; padding:.25rem; background:#e8ebe6; border-radius:.8rem }
+.tabs a { padding:.55rem 1rem; font-size:.94rem; border:0; border-radius:.6rem }
+.tabs a[aria-current] { background:white; box-shadow:0 1px 3px #162c241c }
+.tabs a:hover { color:#154b40 }
+.workspace,#welcome { margin-top:2rem; padding-top:0 }
+.workspace h2, #welcome h2 { font-size:clamp(1.4rem,2.6vw,1.85rem); letter-spacing:-.035em }
+.workspace p { max-width:65ch }
+.sdk-hero { padding-bottom:1.6rem }
+.sdk-hero h2, #firmware .fw-hero h2 { font-size:clamp(1.8rem,3.5vw,2.6rem) }
+.lab-reference { border-top:1px solid var(--line); padding:1.15rem 0 }
+.lab-reference summary { cursor:pointer; font-weight:600 }
+.lab-reference[open] summary { margin-bottom:1rem }
+.lab-reference .sdk-steps { margin-bottom:0 }
+#firmware .check-heading { font-size:1.25rem; margin:1.7rem 0 .4rem }
+#firmware .fw-steps { display:block; margin:.5rem 0 1.5rem }
+#firmware .fw-steps li { display:grid; grid-template-columns:2rem 12rem 1fr; align-items:baseline; background:transparent; padding:1rem 0; border:0; border-bottom:1px solid var(--line); border-radius:0 }
+#firmware .fw-steps li::before { color:#286355 }
+#firmware .fw-steps p { font-size:.96rem }
+@media(max-width:640px) {
+  .mast { margin:1.3rem 0 1rem }
+  .tabs { width:100%; gap:0 }
+  .tabs a { flex:1; text-align:center; font-size:.82rem; padding:.6rem .26rem }
+  #firmware .fw-steps li { grid-template-columns:1.8rem 1fr }
+  #firmware .fw-steps p { grid-column:2 }
+  .workspace,#welcome { margin-top:1.4rem }
+}
