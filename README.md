@@ -25,6 +25,10 @@
 > equipment. When in doubt, stay on the receive-only build. See the
 > [transmit guide](https://github.com/i12bp8/clearwave-firmware/blob/main/docs/transmit.md).
 
+## Try it without hardware
+
+[Launch Spectrum](https://i12bp8.github.io/clearwave-site/?demo=spectrum) and press **M** to explore the waterfall, or [tune FM Radio](https://i12bp8.github.io/clearwave-site/?demo=fm-radio). The simulator runs the same native app packages that Lab installs. Signals and timing are modeled. The simulator cannot verify RF performance.
+
 ## Choose your starting point
 
 | If you want to… | Open |
@@ -36,7 +40,7 @@
 | Inspect the source behind an app | [Catalog](https://i12bp8.github.io/clearwave-site/lab/#apps) |
 | Verify the deployed versions | [Source revisions](https://i12bp8.github.io/clearwave-site/sources.json) |
 
-The simulator, guide, builder and installer are static files. Web Serial runs in
+The simulator, guide, app catalog and installer are static files. Web Serial runs in
 the browser. Backups stay on your computer. The experimental firmware has limited hardware testing.
 
 ## Run locally
@@ -54,7 +58,7 @@ Open [Radio Lab](http://127.0.0.1:8000/lab/). Use a new work directory for each 
 
 The Pages workflow checks on pushes to this site, twice an hour and on manual runs. Each run checks out clearwave-apps/main and builds its installable packages. The SDK and script runtime are excluded from listings. The installer and browser simulator share one catalog. Removing a package from main removes its listing on the next successful build. A failed build leaves the last deployment intact.
 
-Only merge apps you intend to list. For a reviewed title and version we keep the exact checked package from the reviewed revision. A new app or version is marked Experimental until its digest is reviewed. Lab always asks before installing an experimental app. Each listing links to its source commit. The installer uses the firmware release tag and the simulator uses the pinned firmware UI.
+Only merge apps you intend to list. FM Radio uses the pinned reviewed build. Other tested packages must match their version and SHA-256 in `TESTED_PACKAGES` in `build.py`. A new app or version is marked Experimental until its digest is reviewed. Lab always asks before installing an experimental app. Each listing links to its source commit. The installer uses the firmware release tag and the simulator uses the pinned firmware UI.
 
 Only the current release is offered. Each release includes `release.json`, `clearwave-native.bin` and `clearwave-native-tx.bin`. The manifest must match the reviewed file in its tag byte for byte. The build checks both binaries, validates app headers and checksums, runs Chromium against a simulated radio and records the source revisions in `sources.json`. A failed run leaves the previous deployment in place.
 

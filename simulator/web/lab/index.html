@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#f8f8f5">
-  <meta name="description" content="Browse ClearWave apps, write a radio script, try it on a virtual LCD and connect your Quansheng UV-K5(8) V3.">
+  <meta name="description" content="Try and install ClearWave apps, download the Rust SDK or check firmware compatibility for your Quansheng UV-K5(8) V3.">
   <title>ClearWave Radio Lab · Apps for the Quansheng UV-K5(8) V3</title>
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/sim.css">
@@ -111,7 +111,7 @@
             <div class="actions"><button id="leftover-delete" class="action"></button><button id="leftover-copy" class="minor">Save a copy first</button><button id="leftover-later" class="minor">Not now</button></div>
             <p id="leftover-status" class="note" role="status" hidden></p>
           </div>
-          <p>Try any app in the simulator. Connect your radio to install or update it.</p>
+          <p>Try an app with simulated signals. Connect a radio running ClearWave to install or update it.</p>
           <p class="note capacity"><strong id="slots">Up to 64 apps</strong> · <span id="slots-note">Protected slots stay untouched</span></p>
           <details id="inventory" hidden><summary id="inventory-summary">Installed on this radio</summary><p class="note" id="remove-hint" role="status">Remove deletes an app and its settings from the radio.</p><ul id="titles"></ul></details>
           <div class="browse">
@@ -120,7 +120,7 @@
             <select id="category" aria-label="Filter apps"><option value="">All apps</option><option>Audio</option><option>Decode</option><option>Explore</option><option>Measure</option><option>Other</option><option>Tested</option><option>Experimental</option><option>Installed</option><option>Updates</option></select>
             <span id="matches" role="status"></span>
           </div>
-          <p class="catalog-help">Native apps have full radio access. <span id="experimental-note" hidden>Experimental builds have not been tested on hardware by the maintainer.</span></p>
+          <p class="catalog-help">Native apps have full radio access. Tested means this exact package ran on a physical radio. <span id="experimental-note" hidden>Experimental builds have not been tested on hardware by the maintainer.</span></p>
           <div id="catalog" class="catalog"><p class="note">Loading apps…</p></div>
           <p id="app-progress" class="note" role="status" hidden></p>
 
@@ -179,7 +179,7 @@ fn main(r: Radio) {
             <summary>Build your first app</summary>
             <ol class="sdk-steps">
               <li><strong>Create a project</strong><p>Unzip the SDK and run this command from its root.</p><code>python3 tools/clearapp.py new Meter --github you</code></li>
-              <li><strong>Build</strong><p>Use Rust 1.92 with the thumbv6m-none-eabi target and GNU Arm binutils.</p><code>tools/build_apps.sh</code></li>
+              <li><strong>Build</strong><p>Use Rust 1.92 with the thumbv6m-none-eabi target and GNU Arm binutils.</p><code>(cd radio-apps &amp;&amp; cargo generate-lockfile --offline) &amp;&amp; bash tools/build_apps.sh</code></li>
               <li><strong>Test</strong><p>In <a href="#apps">Apps</a>, open Test a local app and choose your .cwa file from target/app-candidates.</p></li>
               <li><strong>Share</strong><p>Submit your source for review on <a href="https://github.com/i12bp8/clearwave-apps">GitHub</a>.</p></li>
             </ol>
@@ -200,7 +200,7 @@ fn main(r: Radio) {
 
           <div class="sdk-notes">
             <p><strong>Choose a memory layout.</strong> Classic apps run in 4 KiB. Big modules support static data and up to 9 KiB of RAM. Code and assets share 8,093 bytes per big module.</p>
-            <p><strong>Trusted native code.</strong> Apps run with full hardware access. Review the source and build it yourself. <a href="/docs.html#doc-apps">Read the app guide →</a></p>
+            <p><strong>Trusted native code.</strong> Apps run with full hardware access. Review the source and build it yourself. <a href="/docs.html#doc-build">Read the app guide →</a></p>
           </div>
           </details>
         </section>

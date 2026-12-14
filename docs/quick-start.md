@@ -10,6 +10,13 @@ ClearWave is open-source firmware for the **Quansheng UV-K5(8) V3**. Start in th
 
 **M** confirms a choice. **EXIT** goes back. **F** brings you home. When you see **M 5**, press and release M, then press 5.
 
+## Try a radio app
+
+- [Open Spectrum](https://i12bp8.github.io/clearwave-site/?demo=spectrum). Use the arrows to tune. Press **M** and select **Show waterfall** to see how signals change over time.
+- [Open FM Radio](https://i12bp8.github.io/clearwave-site/?demo=fm-radio). Use the arrows to tune between simulated stations.
+
+The browser uses generated signals. Reception, audio quality and battery life need testing on a physical radio.
+
 ## Use your own radio
 
 - [Check compatibility and make a backup](lab.md) before connecting your radio.

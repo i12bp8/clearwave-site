@@ -598,3 +598,13 @@ button.side-ptt[aria-pressed=true] { background:#e85e0c; }
 .prose section > details > summary { cursor:pointer; font-weight:600; color:#21584b; line-height:1.4 }
 .prose section > details[open] > summary { margin-bottom:.9rem }
 .prose section > details > summary:hover { text-decoration:underline }
+
+.home main > section.paths {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));
+  gap:2rem clamp(2rem,6vw,5rem);
+}
+.paths > div { display:flex; flex-direction:column; align-items:flex-start }
+.paths h2 { font-size:clamp(1.35rem,2.4vw,1.8rem); margin:0 }
+.paths p { margin:.6rem 0 1rem; max-width:45ch }
+.paths a { margin-top:auto; font-weight:600; color:#1e5749; text-underline-offset:.25em }

@@ -28,7 +28,7 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="live-dot"></span> Quansheng UV-K5(8) V3</p>
         <h1 id="hero-title">Try ClearWave<span>.</span></h1>
-        <p class="lede">Explore the radio in your browser. No cable needed.</p>
+        <p class="lede">Open-source Rust firmware with installable apps. Try the keypad and sample signals here, without a radio.</p>
         <form id="preview" class="app-launcher" hidden>
           <select id="demo-picker" aria-label="Simulator app" required>
             <option value="" selected disabled>Choose an app…</option>
@@ -106,11 +106,23 @@
         </div>
       </details>
 
+    <section class="project paths" aria-label="Explore ClearWave">
+      <div>
+        <h2>Make the radio yours</h2>
+        <p>Start with FM Radio or explore a band with Spectrum. Install apps individually and keep the firmware in place.</p>
+        <a href="/lab/#apps">Browse apps →</a>
+      </div>
+      <div>
+        <h2>Build an app in Rust</h2>
+        <p>Draw on the 128 × 64 LCD, read the keypad and sample audio. Run the same app package in the simulator and on the radio.</p>
+        <a href="/lab/#create">Get the SDK →</a>
+      </div>
+    </section>
     <section class="project" aria-labelledby="project-title">
       <header>
         <div>
           <h2 id="project-title">Use ClearWave on your radio</h2>
-          <p>Experimental beta for the UV-K5(8) V3 with a PY32F071. Check your board and back up your radio first.</p>
+          <p>Experimental beta for the UV-K5(8) V3 with a PY32F071 and factory bootloader 7.00.07. First setup erases channels and settings. Check compatibility and back up your radio first.</p>
         </div>
         <a class="cta" href="/lab/#firmware">Installer &amp; compatibility →</a>
       </header>
@@ -118,6 +130,7 @@
   </main>
   <footer>
     <p>ClearWave · Apache-2.0 · Independent of Quansheng</p>
+    <a href="https://github.com/i12bp8/clearwave-firmware">Firmware on GitHub ↗</a>
     <a href="docs.html#doc-credits">Credits and sources</a>
   </footer>
 </body>

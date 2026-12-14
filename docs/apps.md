@@ -9,7 +9,7 @@ Write a Rust app on your computer, test it in the simulator, then install it on 
 3. **Build.** Run `cargo generate-lockfile --offline` inside `radio-apps`, then `bash tools/build_apps.sh` from the root. Packages land in `target/app-candidates/`.
 4. **Run it in the browser.** In Radio Lab, open **Apps → Test a local app**, choose your `.cwa` and select **Run in simulator**. The simulator runs the exact package on an emulated Cortex-M0+ with the same API. No cable or radio needed.
 5. **Try it on your radio.** Connect a radio running ClearWave and select **Install for testing**. Confirm on the keypad. A matching name replaces the earlier version.
-6. **Share it.** Open a pull request on [clearwave-apps](https://github.com/i12bp8/clearwave-apps). Reviewed apps join the catalog and the simulator.
+6. **Share it.** Open a pull request on [clearwave-apps](https://github.com/i12bp8/clearwave-apps). Merged apps appear in Lab and the simulator after a successful site build. The Tested label applies to an exact package reviewed after hardware testing.
 
 ## API 5 features and limits
 

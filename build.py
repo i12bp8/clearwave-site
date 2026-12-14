@@ -158,7 +158,7 @@ def pages(output, owner, base, sources):
 
 - [Interactive simulator]({origin})
 - [Compatibility and backups]({origin}docs.html#doc-lab)
-- [App SDK and limits]({origin}docs.html#doc-apps)
+- [App SDK and limits]({origin}docs.html#doc-build)
 - [Radio Lab]({origin}lab/)
 - [Firmware releases]({repo}firmware/releases)
 - [Apps]({repo}apps)
