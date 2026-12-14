@@ -55,7 +55,7 @@ for (const name of ["Test One","Test Two","Test Three"]) {
   const file = name.replace(" ","-").toLowerCase()+".cwa";
   const data = Buffer.from(await pack(name,compile("show 100"),base,await hash(base)));
   packages.set("/apps/"+file,data);
-  catalog.push({name,file,github:"tester",category:"Audio",size:data.length,version:"1.1.0",sha256:await hash(data)});
+  catalog.push({name,file,tested: name !== "Test Two",github:"tester",category:"Audio",size:data.length,version:"1.1.0",sha256:await hash(data)});
 }
 let testCatalog = false;
 const server = createServer(async (req, res) => {
@@ -64,7 +64,7 @@ const server = createServer(async (req, res) => {
   if (testCatalog && packages.has(route)) return res.writeHead(200).end(packages.get(route));
   // Every archived release: firmware/<tag>/ holds the same three files.
   const archived = route.match(/^\/(firmware\/v\d+\.\d+\.\d+(?:-beta\.\d+)?\/(?:release\.json|clearwave-native(?:-tx)?\.bin))$/);
-  const example = route.match(/^\/(examples\/(?:catalog\.json|[a-z0-9-]+\.cwa))$/);
+  const example = route.match(/^\/(apps\/[a-z0-9-]+\.cwa)$/);
   const file = files.get(route) ?? (example && [example[1], "application/octet-stream"]) ?? (archived && [archived[1], "application/octet-stream"]);
   if (!file) return res.writeHead(404).end();
   try {
@@ -415,6 +415,22 @@ try {
   await send("Emulation.setDeviceMetricsOverride", {width:1280, height:880, deviceScaleFactor:1, mobile:false});
   await delay(120);
   await labShot("remote");
+  await send("Emulation.setDeviceMetricsOverride", {width:360,height:800,deviceScaleFactor:1,mobile:true});
+  assert.ok(await evaluate('[...document.querySelectorAll(".paths svg")].every(icon => icon.getBoundingClientRect().right <= icon.nextElementSibling.getBoundingClientRect().left)'));
+  await send("Emulation.setDeviceMetricsOverride", {width:1280,height:880,deviceScaleFactor:1,mobile:false});
+  await evaluate(`document.querySelector('.tabs a[href="#firmware"]').click()`);
+  if (!preview) {
+    await retry(() => evaluate('document.querySelector("#release-install").offsetWidth > 0'));
+    assert.equal(await evaluate('document.querySelector("#release-install").pathname'), "/flasher.html");
+    for (const width of [1280, 891, 360]) {
+      await send("Emulation.setDeviceMetricsOverride", {width, height:800, deviceScaleFactor:1, mobile:width===360});
+      await delay(100);
+      assert.ok(await evaluate('document.querySelector("#release-install").getBoundingClientRect().bottom < innerHeight'));
+      await labShot("firmware-"+width);
+    }
+    await send("Emulation.setDeviceMetricsOverride", {width:1280, height:880, deviceScaleFactor:1, mobile:false});
+  }
+  await evaluate(`document.querySelector('.tabs a[href="#remote"]').click()`);
   // Without a radio, Remote says so and its controls stay off: no simulator stands in.
   assert.equal(await evaluate('document.querySelector("#welcome").hidden'), false);
   assert.equal(await evaluate('document.querySelector("#controls").disabled'), true);
@@ -450,6 +466,14 @@ try {
   await evaluate('document.querySelector("a[href=\\"#apps\\"]").click()');
   const publishedApps = JSON.parse(await readFile("target/clearwave-simulator/apps/catalog.json","utf8")).apps;
   if (!publishedApps.length) await retry(() => evaluate('document.querySelector("#catalog").textContent.includes("No apps are published")'));
+  if (process.env.CW_TEST_DEMOS) {
+    await retry(() => evaluate('document.querySelectorAll("#catalog .try-app").length === '+publishedApps.length));
+    assert.deepEqual(await evaluate('[...document.querySelectorAll("#catalog .try-app")].map(a=>new URL(a.href).searchParams.get("demo"))'),
+      publishedApps.map(a=>a.id));
+    assert.deepEqual(await evaluate('[...document.querySelectorAll("#catalog .review")].map(a=>a.textContent)'),
+      publishedApps.map(a=>a.tested ? "Tested" : "Experimental"));
+    await labShot("catalog");
+  }
   const guides = publishedApps.filter(a => a.buttons?.length);
   if (guides.length) {
     await retry(() => evaluate('document.querySelectorAll(".button-guide").length === '+guides.length));
@@ -639,6 +663,11 @@ try {
       assert.equal(await evaluate("installed.length"), 64 + 128);
       // A new, explicitly requested install can succeed on the same connection.
       await evaluate('delete window.failBlock; document.querySelector("#catalog button").click()');
+    } else if (!app.tested) {
+      await retry(() => evaluate('document.querySelector("#install-confirm").open'));
+      assert.ok(await evaluate('document.querySelector("#install-dont-ask").closest("label").hidden'));
+      assert.match(await evaluate('document.querySelector("#install-warning").textContent'), /Experimental/);
+      await evaluate('document.querySelector("#install-confirm-ok").click()');
     } else assert.equal(await evaluate('document.querySelector("#install-confirm").open'), false);
     await retry(() => evaluate(`document.querySelector("#app-progress").textContent.startsWith(${JSON.stringify(app.name + " installed")})`));
     const cwa = packages.get("/apps/"+app.file);
@@ -729,41 +758,34 @@ try {
   await retry(() => evaluate('document.querySelector("#sim-status")?.dataset.ready === "true"'));
   assert.match(await evaluate('document.querySelector("#sim-status").textContent'), /Test Two from your computer is running/);
   assert.equal(await evaluate('localStorage.getItem("clearwave.sim.run")'), null);
-  if (process.env.CW_TEST_DEMOS) {
+  testCatalog = false;
+  if (process.env.CW_TEST_DEMOS && publishedApps.length) {
     await evaluate('location.href="/"');
     await retry(() => evaluate('document.querySelector("#sim-status")?.dataset.ready === "true" && document.querySelector("#demo-picker")?.value === ""'));
     await labShot("home");
+    assert.deepEqual(await evaluate('[...document.querySelector("#demo-picker").options].slice(1).map(o=>o.value).sort()'),
+      publishedApps.map(app => app.id).sort());
     await evaluate(`(() => {
       const picker = document.querySelector(".hero #demo-picker");
       window.sameDocument = true;
-      picker.value = "pulse";
+      picker.value = ${JSON.stringify(publishedApps[0].id)};
       picker.dispatchEvent(new Event("change"));
       picker.form.requestSubmit();
     })()`);
-    await retry(() => evaluate('location.search === "?demo=pulse" && document.querySelector("#profile")?.textContent.includes("slot 1")'));
-    assert.ok(await evaluate('window.sameDocument && document.querySelector("#demo-picker").options.length > 5'));
-    await evaluate(`document.querySelector('[data-key="10"]').click()`);
-    await retry(() => evaluate('document.querySelector("#profile").textContent.includes("slot 2")'));
-  }
-  if (process.env.CW_TEST_PULSE) {
-    const moduleBytes = async name => (await readFile("target/app-candidates/pulse-" + name + ".cwa")).toString("base64");
-    const scope = await moduleBytes("scope"), log = await moduleBytes("log");
-    await evaluate(`localStorage.setItem("clearwave.sim.run", JSON.stringify({name:"Pulse.Scope", data:${JSON.stringify(scope)}, at:Date.now()})); location.href="/?local=1"`);
-    await retry(() => evaluate('location.search === "?local=1" && document.querySelector("#profile")?.textContent.includes("slot 1")'));
-    await evaluate(`(async () => {
-      const dt = new DataTransfer(), picker = document.querySelector("#modules");
-      dt.items.add(new File([Uint8Array.from(atob("${log}"), c => c.charCodeAt(0))], "pulse-log.cwa"));
-      picker.files = dt.files;
-      await picker.onchange();
-      document.querySelector('[data-key="10"]').click();
-    })()`);
-    await retry(() => evaluate('document.querySelector("#profile").textContent.includes("slot 2")'));
-    await evaluate(`document.querySelector('[data-key="2"]').click()`);
-    await retry(() => evaluate('document.querySelector("#profile").textContent.includes("slot 1")'));
+    await retry(() => evaluate('document.querySelector("#profile")?.textContent.includes("slot 1")'));
+    assert.equal(await evaluate('window.sameDocument && new URLSearchParams(location.search).get("demo")'), publishedApps[0].id);
   }
   await evaluate('location.href="/"');
   await retry(() => evaluate('document.querySelector("#sim-status")?.dataset.ready === "true"'));
   if (!preview) {
+    if (process.env.CW_LAB_SHOTS) {
+      await evaluate('location.href="docs.html"');
+      await retry(() => evaluate('document.title.includes("Documentation")'));
+      await labShot("guide");
+      await evaluate('location.href="flasher.html"');
+      await retry(() => evaluate('document.querySelector("#demo") !== null && document.readyState === "complete"'));
+      await labShot("installer");
+    }
     // A virtual stock radio: its own map, the stock caution, and a named refusal
     // for a stock version whose map has not been checked.
     await evaluate('location.href = "flasher.html?virtual=7.00.11"');
@@ -894,6 +916,19 @@ try {
   assert.deepEqual(await evaluate('[...document.querySelectorAll("header nav a")].map((a) => a.textContent)'),
     navigation);
   await labShot("phone-docs");
+  for (const chapter of await evaluate('[...document.querySelectorAll(".toc a")].map(link => link.hash)')) {
+    await evaluate(`location.hash = ${JSON.stringify(chapter)}`);
+    await retry(() => evaluate(`!document.querySelector("${chapter}").hidden`));
+    assert.ok(await evaluate("document.documentElement.scrollWidth <= 360"), "Guide overflow on "+chapter);
+    await labShot(chapter.slice(1));
+  }
+  await evaluate(`(() => {
+    const search = document.querySelector("#search");
+    search.value = "saved memory number";
+    search.dispatchEvent(new Event("input"));
+    document.querySelector('.toc a[href="#doc-start"]').click();
+  })()`);
+  await retry(() => evaluate('document.querySelector("[data-hit]")?.getBoundingClientRect().height > 0'));
   if (preview) {
     console.log("Chromium verified Lab, virtual serial, the simulator, private app testing, phone layout, documentation and absence of an unreviewed installer.");
   } else {

@@ -50,7 +50,6 @@ if [[ -z "${CW_PREVIEW:-}" && -f target/clearwave-native.bin && -f $release ]] &
         sha256sum "$output/firmware/clearwave-native.bin" | cut -d' ' -f1 > "$output/firmware/preflight.txt"
     fi
     cp simulator/web/native-install.html "$output/flasher.html"
-    sed -i '/id="unavailable"/d' "$output/lab/index.html"
 fi
 # Fingerprint script and stylesheet links so browsers never run a stale page.
 stamp=$(cat simulator/web/*.mjs simulator/web/*.css simulator/web/lab/* simulator/web/flasher/*.mjs \

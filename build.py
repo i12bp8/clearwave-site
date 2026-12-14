@@ -65,9 +65,9 @@ def publish_releases(archive, firmware, current):
     return listing
 
 
-def verify_apps(folder, examples=False):
+def verify_apps(folder):
     catalog = json.loads((folder / "catalog.json").read_text())["apps"]
-    runtime = [] if examples else [dict(json.loads((folder / "runtime.json").read_text()), file="runtime.dat")]
+    runtime = [dict(json.loads((folder / "runtime.json").read_text()), file="runtime.dat")]
     names, files = set(), set()
     for app in [*catalog, *runtime]:
         file = app["file"]
@@ -96,6 +96,39 @@ def verify_apps(folder, examples=False):
             require(assets == 0, "Script runtime must have empty assets")
     require(files - {"runtime.dat"} == {f.name for f in folder.glob("*.cwa")}, "Unexpected or stale packages")
     return catalog
+
+
+def community_catalog(folder, candidates, owner, revision):
+    """Keep approved packages byte-identical and validate every new listing."""
+    reviewed = {app["id"]: app for app in verify_apps(folder)}
+    catalog = []
+    seen = set()
+    for entry in json.loads((candidates / "catalog.json").read_text())["apps"]:
+        name = entry["id"]
+        require(re.fullmatch(r"[a-z0-9-]+", name) and entry["file"] == name + ".cwa", "Invalid package name")
+        require(name not in seen and name != "script", "Duplicate or reserved package")
+        seen.add(name)
+        previous = reviewed.get(name)
+        if previous and previous["version"] == entry["version"] and previous["name"] == entry["name"]:
+            # An SDK rebuild may differ. Only the exact reviewed artifact gets this badge.
+            previous["tested"] = True
+            catalog.append(previous)
+            continue
+        entry["tested"] = False
+        entry["source"] = f"https://github.com/{owner}/clearwave-apps/tree/{revision}/radio-apps/{name}"
+        shutil.copyfile(candidates / entry["file"], folder / entry["file"])
+        catalog.append(entry)
+    for name in reviewed.keys() - seen:
+        # Only remove files from the fresh staging directory, never source files.
+        (folder / reviewed[name]["file"]).unlink()
+    for app in catalog:
+        data = (folder / app["file"]).read_bytes()
+        require(len(data) >= 64, "Truncated package")
+        app["api"] = int.from_bytes(data[6:8], "little")
+        app["big"] = bool(data[18] & 1)
+    catalog.sort(key=lambda app: (not app["tested"], app["name"].casefold()))
+    (folder / "catalog.json").write_text(json.dumps({"apps": catalog}, indent=2) + "\n")
+    return verify_apps(folder)
 
 
 def revision(root, local):
@@ -208,6 +241,7 @@ def main():
     shutil.copy2(release / "release.json", work / manifest)
     for image in (info, info["transmit"]):
         shutil.copy2(release / image["file"], work / "target" / image["file"])
+    subprocess.run(["bash", "tools/test_apps.sh"], cwd=apps, check=True)
     subprocess.run(["bash", "tools/build_apps.sh"], cwd=reviewed, check=True)
     subprocess.run(["bash", "tools/build_apps.sh"], cwd=work, check=True)
     folder = work / "simulator/web/apps"
@@ -220,23 +254,12 @@ def main():
     out = work / "target/clearwave-simulator"
     shutil.copytree(work / "simulator/web/screens", out / "screens")
     current = verify_release(out / "firmware", fw / manifest)
-    verify_apps(out / "apps")
-    # Simulator-only examples never enter the installer catalog.
-    examples = out / "examples"
-    examples.mkdir()
-    candidates = work / "target/app-candidates"
-    entries = json.loads((candidates / "catalog.json").read_text())["apps"]
-    entries = [e for e in entries if e["id"] not in ("fm-radio", "script")]
-    for e in entries:
-        require(re.fullmatch(r"[a-z0-9-]+[.]cwa", e["file"]), "Invalid example name")
-        shutil.copy2(candidates / e["file"], examples / e["file"])
-    (examples / "catalog.json").write_text(json.dumps({"apps": entries}))
-    verify_apps(examples, examples=True)
+    community_catalog(out / "apps", work / "target/app-candidates", args.owner, sources["apps"])
     if args.releases:
         publish_releases(args.releases.resolve(), out / "firmware", current)
     if args.test:
         subprocess.run(["node", "simulator/studio.test.mjs"], cwd=work, check=True)
-        subprocess.run(["node", "simulator/browser.test.mjs", "--public"], cwd=work, check=True, env=dict(env, CW_TEST_DEMOS="1", CW_TEST_PULSE="1"))
+        subprocess.run(["node", "simulator/browser.test.mjs", "--public"], cwd=work, check=True, env=dict(env, CW_TEST_DEMOS="1"))
     pages(out, args.owner, args.base, sources)
     print(out)
 

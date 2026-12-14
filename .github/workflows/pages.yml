@@ -49,7 +49,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           repository: ${{ github.repository_owner }}/clearwave-apps
-          ref: c456326cecbc77dbd048e38c5855894efa766a6b
+          ref: refs/heads/main
           path: apps-source
           persist-credentials: false
       - uses: actions/setup-node@v7.2.0

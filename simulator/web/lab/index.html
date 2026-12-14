@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="/lab/lab.css">
   <script type="module" src="/lab/lab.mjs"></script>
 </head>
-<body>
+<body class="lab-page">
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
     <a class="wordmark" href="/"><svg class="mark" viewBox="0 0 80 32" aria-hidden="true"><path d="M2 16 Q15 16 21 24 T39 16 T57 8 T78 16"/></svg>ClearWave</a>
@@ -23,15 +23,16 @@
       <div><h1>Radio Lab<span>.</span></h1></div>
       <button id="connect" class="action" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 3v5m6-5v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg><span>Connect radio</span></button>
     </div>
+    <nav class="tabs" aria-label="Lab tools">
+      <a href="#remote">Remote</a><a href="#apps">Apps</a><a href="#create">Create</a><a href="#firmware">Firmware</a>
+    </nav>
+    <div class="lab-content">
     <div id="notice" class="notice" role="alert" hidden>
       <div><strong id="notice-title"></strong><span id="notice-text"></span></div>
       <a id="notice-action" class="action" hidden>Install ClearWave →</a>
     </div>
-    <nav class="tabs" aria-label="Lab tools">
-      <a href="#remote">Remote</a><a href="#apps">Apps</a><a href="#create">Create</a><a href="#firmware">Firmware</a>
-    </nav>
     <div id="welcome" hidden>
-      <h2>Choose your setup</h2>
+      <h2>Remote control</h2>
       <div class="paths">
         <article class="first">
           <svg viewBox="0 0 160 160" aria-hidden="true">
@@ -46,7 +47,7 @@
               <path d="M65 103h46m-46 6h46m-46 10h46m-46 8h46m-46 8h46" stroke-dasharray="9 3"/>
             </g>
           </svg>
-          <h3>Install ClearWave</h3>
+          <h3>First time here?</h3>
           <p>Check the <a href="/docs.html#doc-lab">installation guide</a> first. You’ll need a compatible V3 radio, a cable and a backup plan.</p>
           <a id="start-install" class="action" href="#firmware">Check availability →</a>
         </article>
@@ -61,7 +62,7 @@
               <path d="M78 86h6l6-9 5 16 5-7h4" fill="none" stroke="#e65a18" stroke-width="3"/>
             </g>
           </svg>
-          <h3>Connect to ClearWave</h3>
+          <h3>Already installed?</h3>
           <p>Use receive-only mode with VOX off before connecting. If cable use has caused transmission, keep the radio off.</p>
           <button id="start-connect" class="action">Connect radio →</button>
         </article>
@@ -103,25 +104,26 @@
           <div class="note">Remote works with ClearWave installed. PTT is not available remotely. The Transmit settings page and cable import need the radio's own keys.</div>
         </section>
         <section id="apps" hidden>
-          <div class="section-top"><h2>Community apps</h2><a href="#create" class="action">Create an app →</a></div>
+          <h2>Community apps</h2>
           <div id="leftover" class="leftover" role="alertdialog" aria-labelledby="leftover-title" hidden>
             <strong id="leftover-title">Free up app space</strong>
             <p id="leftover-text"></p>
             <div class="actions"><button id="leftover-delete" class="action"></button><button id="leftover-copy" class="minor">Save a copy first</button><button id="leftover-later" class="minor">Not now</button></div>
             <p id="leftover-status" class="note" role="status" hidden></p>
           </div>
-          <p>Install a trusted app, then press <kbd>M</kbd> and <kbd>5</kbd> on your radio. <a href="../#preview">Try apps in the simulator →</a></p>
-          <p class="note"><strong id="slots">Up to 64 apps</strong> · <span id="slots-note">Protected slots stay untouched</span></p>
+          <p>Try any app in the simulator. Connect your radio to install or update it.</p>
+          <p class="note capacity"><strong id="slots">Up to 64 apps</strong> · <span id="slots-note">Protected slots stay untouched</span></p>
           <details id="inventory" hidden><summary id="inventory-summary">Installed on this radio</summary><p class="note" id="remove-hint" role="status">Remove deletes an app and its settings from the radio.</p><ul id="titles"></ul></details>
           <div class="browse">
 
             <input id="find-app" type="search" aria-label="Search apps" placeholder="Search apps or authors">
-            <select id="category" aria-label="App category"><option value="">All categories</option><option>Audio</option><option>Decode</option><option>Explore</option><option>Measure</option><option>Installed</option></select>
+            <select id="category" aria-label="Filter apps"><option value="">All apps</option><option>Audio</option><option>Decode</option><option>Explore</option><option>Measure</option><option>Other</option><option>Tested</option><option>Experimental</option><option>Installed</option><option>Updates</option></select>
             <span id="matches" role="status"></span>
           </div>
+          <p class="catalog-help">Native apps have full radio access. <span id="experimental-note" hidden>Experimental builds have not been tested on hardware by the maintainer.</span></p>
           <div id="catalog" class="catalog"><p class="note">Loading apps…</p></div>
           <p id="app-progress" class="note" role="status" hidden></p>
-          <p class="note">Apps have full access to your radio. Install only apps you trust.</p>
+
           <details id="private-test">
             <summary>Test a local app</summary>
             <p>Open one trusted .cwa file. Run it in the browser simulator, or install it on the connected radio. It never joins the catalog.</p>
@@ -143,9 +145,9 @@
               <h2>Build a radio app</h2>
               <p>Write an app in Rust and test it on the virtual radio. Start with the SDK or explore the examples.</p>
               <div class="sdk-actions">
-                <a class="action" href="/apps/clearwave-sdk.zip" download>Download SDK 5 ↓</a>
+                <a class="action" href="/apps/clearwave-sdk.zip" download>Download SDK ↓</a>
                 <a class="minor" href="/docs.html#doc-build">API reference →</a>
-                <a class="minor" href="https://github.com/i12bp8/clearwave-apps">Browse app sources ↗</a>
+                <a class="minor" href="https://github.com/i12bp8/clearwave-apps">App source ↗</a>
               </div>
             </div>
             <figure class="sdk-code">
@@ -204,27 +206,23 @@ fn main(r: Radio) {
         </section>
         <section id="firmware" hidden>
           <div class="fw-hero">
-            <div>
-              <h2>Install ClearWave</h2>
-              <p>For the Quansheng UV-K5(8) V3 with a PY32F071 chip. The installer runs in Chrome or Edge, backs up your radio first and asks you to confirm on the keypad.</p>
-            </div>
-            <div id="release" class="fw-release" hidden>
-              <span class="fw-badge">Experimental beta</span>
-              <p class="fw-version">ClearWave <span id="release-version"></span></p>
-              <p class="fw-build" id="release-build"></p>
+            <h2>Install ClearWave</h2>
+            <p>For the Quansheng UV-K5(8) V3. Use Chrome or Edge on a computer with a programming cable.</p>
+            <div id="release" hidden>
               <a class="action" id="release-install">Open installer →</a>
+              <span class="release-info">Experimental beta <span id="release-version"></span><small id="release-build"></small></span>
             </div>
+            <p id="unavailable" class="note" hidden>This preview has no installer. <a href="https://i12bp8.github.io/clearwave-site/lab/#firmware">Open the published installer page ↗</a></p>
           </div>
-          <p id="unavailable" class="note">No reviewed update is available in this build. The installer stays offline until the image passes review.</p>
-          <h3 class="check-heading">Before you install</h3>
-          <ol class="fw-steps">
-            <li><strong>Check your board</strong><p>A V3 with a PY32F071 and factory bootloader 7.00.07. The cable cannot identify the board. <a href="/docs.html#doc-lab">Compatibility guide →</a></p></li>
-            <li><strong>Keep a backup</strong><p>A compatible backup from this exact radio is required. If the installer cannot read your firmware and you have no verified backup, stop here.</p></li>
-            <li><strong>Pick a build</strong><p>Receive only is the place to start if you just want to listen. Transmit follows your band profile. <a href="/docs.html#doc-transmit">Transmit guide →</a></p></li>
-            <li><strong>Confirm on the radio</strong><p>First setup erases channels, settings and apps after you press M on the keypad. Calibration stays.</p></li>
-          </ol>
+          <h3>Before you start</h3>
+          <ul class="fw-steps">
+            <li><strong>Verify the hardware.</strong> You need a PY32F071 chip and factory bootloader 7.00.07. The cable cannot identify the board. <a href="/docs.html#doc-lab">Check compatibility</a></li>
+            <li><strong>Back up this radio.</strong> The installer includes a backup step. Stop if it cannot read the radio and you have no verified backup from this unit.</li>
+            <li><strong>Choose a build.</strong> Start with receive only. For transmission, check your <a href="/docs.html#doc-transmit">band and licence limits</a>.</li>
+          </ul>
+          <p class="setup-warning"><strong>First setup erases channels, settings and apps</strong> when you confirm with M on the radio. Calibration stays intact.</p>
           <div class="fw-more">
-            <details><summary>Image checksums</summary>
+            <details id="checksums" hidden><summary>Image checksums</summary>
               <dl class="fw-sums">
                 <div><dt>Receive only</dt><dd><span id="release-size"></span> bytes · SHA-256 <code id="release-sha"></code></dd></div>
                 <div id="release-tx" hidden><dt>Transmit</dt><dd><span id="release-tx-size"></span> bytes · SHA-256 <code id="release-tx-sha"></code></dd></div>
@@ -239,11 +237,12 @@ fn main(r: Radio) {
         </section>
       </div>
     </div>
+    </div>
     <!-- community -->
       <dialog id="install-confirm" class="confirm" aria-labelledby="install-confirm-title">
       <form method="dialog">
         <strong id="install-confirm-title"></strong>
-        <p>Apps run with full access to the radio. Local test files stay out of the catalog.</p>
+        <p id="install-warning"></p>
         <label class="inline"><input type="checkbox" id="install-dont-ask"> Don't ask again on this computer</label>
         <div class="actions"><button value="cancel" class="minor">Cancel</button><button value="ok" id="install-confirm-ok" class="action">Install</button></div>
       </form>

@@ -555,3 +555,46 @@ button.side-ptt[aria-pressed=true] { background:#e85e0c; }
   .wordmark { font-size:1.05rem; gap:.25rem }
   .docs-layout { gap:1.5rem }
 }
+
+/* Shared spacing, typography and visual hierarchy. */
+:root { --bg:#fafbf8; --text:#192721; --muted:#53625b; --line:#dce4df }
+.site-header { border:0; max-width:1160px; background:var(--bg); backdrop-filter:none }
+.site-header nav a[aria-current="page"] { color:#154b40; background:#dfede6; font-weight:650 }
+.home main, footer { max-width:1160px }
+.home .hero { gap:clamp(2rem,6vw,5rem) }
+.home .hero-copy h1 { font-size:clamp(2.4rem,5vw,4.25rem) }
+.home .shortcut-heading { font-size:.85rem; color:var(--muted); font-weight:600; margin:2.25rem 0 .6rem }
+.home .shortcuts { margin:0; border:0 }
+.home .shortcuts button { border:0; border-radius:.55rem; padding:.65rem .5rem; font-size:.96rem }
+.shortcuts kbd { border:0; background:#ebefeb; color:#475e53; padding:.17rem .4rem }
+.shortcuts svg { color:#386c5a }
+.home .tune, .home main > section.project, footer { border:0 }
+.home .tune summary { color:#305e50; font-size:.93rem }
+.home main > section.project { padding:2.5rem 0 1rem }
+.home .project header p { max-width:52ch }
+.home main a.cta, .app-launcher button:enabled { background:#183e36 }
+.home main a.cta:hover, .app-launcher button:enabled:hover { background:#245d50 }
+.device-strip { font-size:.86rem }
+.toc .group { letter-spacing:.03em; text-transform:none; font:600 .85rem var(--sans); color:#57635f }
+.prose section, .prose h3, .prose h4, .prose table, .prose th, .prose td { border:0 }
+.prose table { border-radius:0; background:none }
+.prose table th { background:#e8f0eb }
+.prose tbody tr:nth-child(even) { background:#f0f4f0 }
+.prose a { color:#1e5749; text-decoration-color:#87ad9f }
+.prose h2 { font-size:clamp(1.9rem,3.8vw,2.65rem); margin-bottom:1rem }
+.prose p, .prose li { color:#35473e }
+.flasher .step { border:0; box-shadow:none; background:none; padding:0 }
+.flasher .check-heading { border:0 }
+.flasher .rail li.current::before { background:#183e36 }
+.flasher-intro h1 { font-size:clamp(2rem,3.8vw,2.65rem) }
+@media(max-width:860px) {
+  .home .hero { gap:1rem }
+  .home .shortcut-heading { order:1; margin:.6rem 0 0 }
+  .home .shortcuts { order:2 }
+}
+
+.prose section > details { margin:.6rem 0; padding:.45rem 0 }
+.prose section > details:first-of-type { margin-top:1.75rem }
+.prose section > details > summary { cursor:pointer; font-weight:600; color:#21584b; line-height:1.4 }
+.prose section > details[open] > summary { margin-bottom:.9rem }
+.prose section > details > summary:hover { text-decoration:underline }

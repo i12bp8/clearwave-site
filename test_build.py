@@ -68,6 +68,52 @@ class SiteTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "CRC"):
                     build.verify_apps(self.root)
 
+    def test_catalog_tracks_installable_packages_and_preserves_reviewed_bytes(self):
+        apps = self.root / "apps"
+        candidates = self.root / "candidates"
+        apps.mkdir()
+        candidates.mkdir()
+
+        def package(folder, name, version, code):
+            header = bytearray(64)
+            struct.pack_into("<4sHHIIHHIII", header, 0, b"CWA1", 1, 2, 4,
+                             zlib.crc32(code), 0, 0, 0, 0, 0x20000000)
+            header[32:32+len(name)] = name.encode()
+            header[48:48+len(version)] = version.encode()
+            struct.pack_into("<I", header, 60, zlib.crc32(header[:60]))
+            data = header + code
+            file = name.lower() + ".cwa"
+            (folder / file).write_bytes(data)
+            return dict(id=name.lower(), file=file, name=name, version=version,
+                        size=len(data), sha256=hashlib.sha256(data).hexdigest())
+
+        runtime = package(apps, "Script", "1", b"abcd")
+        (apps / "script.cwa").rename(apps / "runtime.dat")
+        (apps / "runtime.json").write_text(json.dumps(runtime))
+        fm = package(apps, "FM", "1", b"1234")
+        rebuilt = package(candidates, "FM", "1", b"5678")
+        new = package(candidates, "Meter", "1", b"abcd")
+        new["tested"] = True  # A submission cannot decide its own review status.
+        (apps / "catalog.json").write_text(json.dumps({"apps": [fm]}))
+
+        def stage(entries):
+            (candidates / "catalog.json").write_text(json.dumps({"apps": entries}))
+            return build.community_catalog(apps, candidates, "owner", "revision")
+
+        self.assertEqual([a["id"] for a in stage([rebuilt])], ["fm"])
+        listings = stage([rebuilt, new])
+        self.assertEqual([a["tested"] for a in listings], [True, False])
+        self.assertEqual(listings[0]["sha256"], fm["sha256"])
+        self.assertTrue(listings[1]["source"].endswith("/revision/radio-apps/meter"))
+        self.assertEqual(listings[1]["api"], 2)
+        update = package(candidates, "FM", "2", b"9999")
+        listings = stage([update])
+        self.assertFalse((apps / "meter.cwa").exists())
+        self.assertFalse(listings[0]["tested"])
+        self.assertEqual(listings[0]["sha256"], update["sha256"])
+        with self.assertRaisesRegex(ValueError, "digest"):
+            stage([dict(new, sha256="incorrect")])
+
     def test_stable_release_only(self):
         meta = {"tag_name":"v1.0.0", "draft":False, "prerelease":False, "assets":[]}
         for name in ("release.json", "clearwave-native.bin", "clearwave-native-tx.bin"):

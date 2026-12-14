@@ -299,7 +299,7 @@ function download(blob, filename) {
 $("capture").onclick = () => canvas.toBlob(blob => { if (blob) download(blob, "clearwave-screen.png"); });
 
 // ---- Radio apps: site-hosted packages installed over the cable ----------
-let apps = null;
+let apps = null, catalogRequest;
 let localPackage = null;
 let selection = 0;
 function localState() {
@@ -700,12 +700,25 @@ async function catalog() {
   const root = $("catalog");
   if (!apps) {
     try {
-      const response = await fetch("/apps/catalog.json", { cache: "no-store" });
-      apps = response.ok ? (await response.json()).apps ?? [] : [];
-    } catch { apps = []; }
+      catalogRequest ??= fetch("/apps/catalog.json", {cache:"no-store"}).then(async response => {
+        if (!response.ok) throw new Error("Missing catalog");
+        const data = await response.json();
+        if (!Array.isArray(data.apps)) throw new Error("Invalid catalog");
+        return data.apps;
+      });
+      apps = await catalogRequest;
+    } catch {
+      catalogRequest = null;
+      const retry = document.createElement("button");
+      retry.textContent = "Retry";
+      retry.onclick = catalog;
+      root.replaceChildren("Could not load the app catalog. ", retry);
+      return;
+    }
   }
   root.replaceChildren();
   $("find-app").closest(".browse").hidden = apps.length < 2;
+  $("experimental-note").hidden = !apps.some(a => a.tested === false);
   if (!apps.length) {
     const p = document.createElement("p");
     p.className = "note";
@@ -715,18 +728,27 @@ async function catalog() {
   const query = $("find-app").value.trim().toLowerCase();
   const group = $("category").value;
   const visible = apps.filter(app => {
-    const matchesGroup = !group || (group === "Installed" ? inventory?.names.includes(app.name) : app.category === group);
+    const matchesGroup = !group || (group === "Installed" ? inventory?.names.includes(app.name)
+      : group === "Updates" ? slotMap?.some(s => s.kind === KIND.CLEARWAVE && s.name === app.name && newerVersion(app.version, s.version))
+      : group === "Tested" ? app.tested === true
+      : group === "Experimental" ? app.tested === false : app.category === group);
     return matchesGroup && [app.name, app.description, "@"+app.github, app.controls, ...(app.buttons ?? []).map(b => [...b.keys, b.action].join(" "))].join(" ").toLowerCase().includes(query);
   });
   $("matches").textContent = visible.length + (visible.length === 1 ? " app" : " apps");
   if (!visible.length) {
-    root.textContent = group === "Installed" && !inventory ? "Connect your radio to see installed apps." : "No matches. Try another category or search.";
+    root.textContent = ["Installed","Updates"].includes(group) && !inventory ? "Connect your radio to check installed apps." : "No matches. Try another category or search.";
   }
   for (const app of visible) {
     const entry = document.createElement("div");
     entry.className = "entry";
     const title = document.createElement("div");
     title.textContent = app.name;
+    if (typeof app.tested === "boolean") {
+      const badge = document.createElement("span");
+      badge.className = app.tested ? "review tested" : "review";
+      badge.textContent = app.tested ? "Tested" : "Experimental";
+      title.append(badge);
+    }
     if (typeof app.github === "string" && app.github.length <= 39 && /^[a-zA-Z0-9](?:-?[a-zA-Z0-9])*$/.test(app.github)) {
       const author = githubLink("https://github.com/" + app.github, "@" + app.github);
       author.className = "app-author";
@@ -743,6 +765,7 @@ async function catalog() {
     caption.textContent = app.description;
     const details = document.createElement("small");
     details.textContent = `${version} · ${(app.size / 1024).toFixed(1)} KB`;
+    if (app.api) details.append(" · API " + app.api + (app.big ? " · App mode" : ""));
     if (app.source?.startsWith("https://github.com/")) {
       details.append(githubLink(app.source, "Source ↗"));
     }
@@ -756,6 +779,16 @@ async function catalog() {
     title.append(details);
     const actions = document.createElement("span");
     actions.className = "app-actions";
+    if (app.id) {
+      const run = document.createElement("a");
+      const url = new URL("../", location.href);
+      url.searchParams.set("demo", app.id);
+      run.href = url.href;
+      run.textContent = "Try in simulator";
+      run.className = "try-app";
+      run.setAttribute("aria-label", "Try " + app.name + " in simulator");
+      actions.append(run);
+    }
     if (slot) {
       const uninstall = appButton("Uninstall", app, () => removeApp(slot));
       uninstall.className = "uninstall";
@@ -767,9 +800,10 @@ async function catalog() {
       if (update) button.className = "action";
       if (noSpace) button.title = "No free app slots on this radio.";
       button.disabled ||= !canInstall(app.name);
+      if (!cable) button.title = "Connect a radio to install this app.";
       actions.append(button);
     }
-    actions.hidden = !cable || !actions.childElementCount;
+    actions.hidden = !actions.childElementCount;
     const icon = document.createElementNS("http://www.w3.org/2000/svg","svg");
     icon.setAttribute("viewBox","0 0 24 24");
     icon.setAttribute("aria-hidden","true");
@@ -838,15 +872,21 @@ function exchange(bytes, reply, timeout) {
 
 // Installs are confirmed here instead of on the radio. The owner can turn the
 // question off for this computer.
-function confirmInstall(name) {
-  if (localStorage.getItem("clearwave.lab.install-confirm") === "off") return Promise.resolve(true);
+function confirmInstall(app) {
+  const name = app.name;
+  const experimental = app.tested === false;
+  if (!experimental && localStorage.getItem("clearwave.lab.install-confirm") === "off") return Promise.resolve(true);
   const dialog = $("install-confirm");
   $("install-confirm-title").textContent = `Install ${name}?`;
+  $("install-warning").textContent = (experimental ? "Experimental build. This package has not been reviewed for hardware. " : "") +
+    "Native apps have full radio access. Replacing an app erases its files." +
+    (app.api ? " Requires firmware API " + app.api + " or later." : "");
+  $("install-dont-ask").closest("label").hidden = experimental;
   $("install-dont-ask").checked = false;
   return new Promise(resolve => {
     dialog.onclose = () => {
       const ok = dialog.returnValue === "ok";
-      if (ok && $("install-dont-ask").checked) localStorage.setItem("clearwave.lab.install-confirm", "off");
+      if (ok && !experimental && $("install-dont-ask").checked) localStorage.setItem("clearwave.lab.install-confirm", "off");
       resolve(ok);
     };
     dialog.returnValue = "";
@@ -859,7 +899,7 @@ async function installApp(app, built = null, local = false) {
   const selectedCable = cable;
   if (local) {
     if (!confirm("Install " + app.name + " for testing? This native package has full radio access and can replace a same-name app.")) return;
-  } else if (!(await confirmInstall(app.name))) return;
+  } else if (!(await confirmInstall(app))) return;
   await linkReady;
   if (!cable || !viewer?.ready || installing) return;
   const session = cable;
@@ -880,6 +920,9 @@ async function installApp(app, built = null, local = false) {
     }
     if (session !== cable) return say("Radio disconnected. Nothing was sent.");
     if (!validPackage(data,app.name)) return say("Invalid package or size limit exceeded. Nothing was sent.");
+    if (!built && app.api && new DataView(data.buffer).getUint16(6,true) !== app.api) {
+      return say("Package API differs from the catalog. Nothing was sent.");
+    }
     const header = data.subarray(0, 64), stream = data.subarray(64);
     link = listen();
     const offered = await link.ask(encode(0x7c10, header), 0x7c90, 3000);
@@ -972,9 +1015,10 @@ try {
     $("start-install").href = "/flasher.html";
     $("start-install").textContent = "Install ClearWave →";
     $("release").hidden = false;
-    $("unavailable")?.remove();
+    $("checksums").hidden = false;
 
   }
-} catch { /* no installer in this build */ }
+} catch { /* The other Lab tools still work offline. */ }
+$("unavailable").hidden = !$("release").hidden;
 
 new ResizeObserver(draw).observe(canvas);

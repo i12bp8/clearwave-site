@@ -41,7 +41,7 @@ the browser. Backups stay on your computer. The experimental firmware has limite
 
 ## Run locally
 
-Use the firmware and app revisions pinned in .github/workflows/pages.yml for the simulator and SDK. Check out the current firmware release tag as released-firmware and the reviewed app revision as reviewed-apps. Put the three public assets for that tag in `release/`. Install Rust 1.92.0 with the Wasm and ARM targets, GNU Arm binutils, Python 3.11+, Node 24 and Chromium.
+Use the pinned firmware revision in .github/workflows/pages.yml and clearwave-apps/main for the simulator and SDK. Check out the current firmware release tag as released-firmware and the reviewed app revision as reviewed-apps. Put the three public assets for that tag in `release/`. Install Rust 1.92.0 with the Wasm and ARM targets, GNU Arm binutils, Python 3.11+, Node 24 and Chromium.
 
 ```sh
 python3 build.py ../clearwave-firmware ../clearwave-apps release work --released-firmware released-firmware --reviewed-apps reviewed-apps --owner OWNER --test
@@ -52,7 +52,9 @@ Open [Radio Lab](http://127.0.0.1:8000/lab/). Use a new work directory for each 
 
 ## How updates land
 
-The Pages workflow checks on pushes to main, twice an hour and on manual runs. It resolves the latest published stable release of `clearwave-firmware` once, checks out that exact tag and builds the installer catalog from the pinned reviewed app revision. The guide in `docs` and the browser simulator in `simulator/src` come from this repository. The simulator and SDK use matching development revisions. Examples live under examples/ and remain separate from the installer catalog. It runs every catalog app on an emulated Cortex-M0+ with a model receiver. All three repositories share one GitHub owner. The first deployment requires a published firmware release. Until a stable release such as `v1.0.0` exists, the newest published experimental beta matching `vN.N.N-beta.N` is used.
+The Pages workflow checks on pushes to this site, twice an hour and on manual runs. Each run checks out clearwave-apps/main and builds its installable packages. The SDK and script runtime are excluded from listings. The installer and browser simulator share one catalog. Removing a package from main removes its listing on the next successful build. A failed build leaves the last deployment intact.
+
+Only merge apps you intend to list. For a reviewed title and version we keep the exact checked package from the reviewed revision. A new app or version is marked Experimental until its digest is reviewed. Lab always asks before installing an experimental app. Each listing links to its source commit. The installer uses the firmware release tag and the simulator uses the pinned firmware UI.
 
 Only the current release is offered. Each release includes `release.json`, `clearwave-native.bin` and `clearwave-native-tx.bin`. The manifest must match the reviewed file in its tag byte for byte. The build checks both binaries, validates app headers and checksums, runs Chromium against a simulated radio and records the source revisions in `sources.json`. A failed run leaves the previous deployment in place.
 

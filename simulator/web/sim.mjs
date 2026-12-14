@@ -40,18 +40,12 @@ async function start() {
     } catch { return null; }
   }
 
-  async function loadApps(folder = "apps", selected, target = wasm) {
-    let apps = selected;
-    if (!apps) {
-      const response = await fetch(new URL("apps/catalog.json", import.meta.url), { cache: "no-cache" });
-      if (!response.ok) return 0;
-      apps = (await response.json()).apps;
-    }
+  async function loadApps(apps, target = wasm) {
     let added = 0;
     for (const app of apps) {
       try {
         if (!/^[a-z0-9-]+\.cwa$/.test(app.file)) continue;
-        const file = await fetch(new URL(folder + "/" + app.file, import.meta.url));
+        const file = await fetch(new URL("apps/" + app.file, import.meta.url));
         if (!file.ok) continue;
         const bytes = new Uint8Array(await file.arrayBuffer());
         const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
@@ -96,7 +90,7 @@ async function start() {
     "↑ ↓ select a control. 0–9 sets squelch on the first row. ✱ opens Sound. S edits step.",
     "Choose with ↑ or ↓ or a number. M changes it or opens the page. EXIT goes back.",
     "↑ or ↓ chooses a scan. With favorites, 2 sets priority. M starts.",
-    "Catalog apps come preinstalled here. ↑ ↓ choose, M opens. On your radio, add them from Radio Lab.",
+    "↑ ↓ choose, M opens. Use the app picker above for more apps.",
     "Use ↑ ↓ and M, or press a shortcut. 5 opens Apps. 6 opens Channel bank. ✱ locks the keypad.",
     "Enter the frequency in kHz. M confirms. ✱ deletes a digit.",
     "M keeps. ✱ skips. 0 undoes a skip. EXIT returns to your station.",
@@ -109,8 +103,7 @@ async function start() {
       : hint === 91 ? 6
       : [7, 8].includes(screen) ? 4 : screen;
     shortcuts.forEach((button, i) => button.setAttribute("aria-pressed", String(selected === i + 1)));
-    const message = hint === 140 && active === "pulse" && wasm.cw_app_stat(0) === 2 ? "Press M to save, 1 to read, ✱ to erase or 2 to return to the meter."
-      : hint === 140 && description ? description
+    const message = hint === 140 && description ? description
       : hint === 140 ? "An app is running on the emulated radio. Its keys work as on your handset. EXIT leaves most apps."
       : hint === 141 ? "The app stopped. EXIT returns to Apps."
       : hint === 142 ? "The app is transmitting in simulation. Nothing is sent. Your band, power and time limit apply."
@@ -321,7 +314,7 @@ async function start() {
       if (active !== id) {
         // Stage the whole suite before replacing the running simulator.
         const next = new WebAssembly.Instance(module).exports;
-        if (await loadApps("examples", packages, next) !== packages.length) {
+        if (await loadApps(packages, next) !== packages.length) {
           status.textContent = "Could not load the app. Check your connection and try again.";
           return;
         }
@@ -337,9 +330,7 @@ async function start() {
         status.textContent = "Unable to start this app.";
         return;
       }
-      description = id === "pulse"
-        ? "Pulse measures a tone. Press 1 for stats or M to save a reading in the log."
-        : packages[0].name + " · " + packages[0].description;
+      description = packages[0].name + " · " + packages[0].description;
       draw();
       guide();
       status.textContent = description;
@@ -361,26 +352,21 @@ async function start() {
   };
   select.onchange = () => { open.disabled = !select.value; };
   try {
-    const response = await fetch(new URL("examples/catalog.json", import.meta.url), {cache:"no-cache"});
+    const response = await fetch(new URL("apps/catalog.json", import.meta.url), {cache:"no-cache"});
     if (response.ok) {
       const {apps} = await response.json();
-      const log = apps.find(a => a.id === "pulse-log");
+      if (!demo && !params.has("local")) {
+        await loadApps(apps.filter(app => app.tested !== false).slice(0, 8 - wasm.cw_app_count()));
+      }
       for (const app of apps.sort((a,b) => a.name.localeCompare(b.name))) {
-        if (app.id === "pulse-log") continue;
-        if (app.id === "pulse-scope" && log) {
-          examples.set("pulse", [app, log]);
-          select.add(new Option("Pulse · Tone meter and log", "pulse"));
-        } else {
-          examples.set(app.id, [app]);
-          select.add(new Option(app.name, app.id));
-        }
+        if (!app.id) continue;
+        examples.set(app.id, [app]);
+        select.add(new Option(app.name, app.id));
       }
       form.hidden = !examples.size;
     }
   } catch { /* The radio works without examples. */ }
-  if (!params.has("local")) {
-    try { await loadApps(); } catch { /* Keep the radio usable offline. */ }
-  }
+
   draw();
   const picker = byId("modules");
   picker.onchange = async () => {

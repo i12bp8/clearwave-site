@@ -318,32 +318,12 @@ dialog.confirm .inline { display:flex; gap:.5rem; align-items:center; font-size:
 @media (max-width:980px) { .sdk-hero { grid-template-columns:1fr } .sdk-steps { grid-template-columns:repeat(2,minmax(0,1fr)) } .sdk-api { grid-template-columns:repeat(2,minmax(0,1fr)) } }
 @media (max-width:600px) { .sdk-steps, .sdk-api, .sdk-notes { grid-template-columns:1fr } }
 
-/* Firmware tab. */
-.fw-hero { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr); gap:clamp(1.5rem,4vw,3rem); align-items:center; padding:.5rem 0 2rem }
-.fw-hero h2 { font-size:clamp(1.9rem,3.6vw,2.7rem); line-height:1.05; letter-spacing:-.045em; margin:.4rem 0 .9rem }
-.fw-hero .eyebrow { margin:0; color:#286355; font:700 .74rem var(--mono); letter-spacing:.1em; text-transform:uppercase }
-.fw-release { position:relative; overflow:hidden; padding:1.5rem 1.6rem; border-radius:18px; background:#151a19; color:#e4ece9; box-shadow:0 24px 48px -32px rgba(10,30,26,.65) }
-.fw-release::after { content:""; position:absolute; right:-40px; top:-40px; width:160px; height:160px; border-radius:50%; background:radial-gradient(circle,rgba(239,92,24,.35),transparent 70%) }
-.fw-badge { display:inline-block; padding:.25rem .55rem; border-radius:999px; background:rgba(239,92,24,.16); color:#ff9a63; font:700 .68rem var(--mono); letter-spacing:.08em; text-transform:uppercase }
-#firmware .fw-version { margin:.8rem 0 .2rem; color:#fff; font-size:1.55rem; font-weight:650; letter-spacing:-.03em }
-#firmware .fw-build { margin:0 0 1.2rem; color:#9fb5ae }
-.fw-release .action { display:inline-flex; background:#ef5c18; color:#fff; text-decoration:none; font-weight:600 }
-.fw-release .action:hover { background:#ff7a3a }
-.fw-steps { list-style:none; counter-reset:step; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.85rem; margin:0 0 1.75rem; padding:0 }
-.fw-steps li { counter-increment:step; display:flex; flex-direction:column; gap:.35rem; padding:1.05rem 1.1rem; border:1px solid var(--line); border-radius:14px; background:#fff }
-.fw-steps li::before { content:"0" counter(step); font:700 .74rem var(--mono); color:#ef5c18; letter-spacing:.08em }
-#firmware .fw-steps p { margin:0; font-size:.9rem }
-.fw-more { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.85rem; align-items:start }
-.fw-more details { padding:.9rem 1.1rem; border:1px solid var(--line); border-radius:14px; background:#fbfcfb }
-.fw-more summary { cursor:pointer; font-weight:600 }
 .fw-sums { margin:.8rem 0 0 }
 .fw-sums div + div { margin-top:.7rem }
 .fw-sums dt { font-weight:600; font-size:.85rem }
 .fw-sums dd { margin:.2rem 0 0; color:var(--muted); font-size:.82rem }
 .fw-sums code { overflow-wrap:anywhere; font-size:.74rem }
 .fw-more input[type=file] { width:100%; margin-top:.4rem }
-@media (max-width:980px) { .fw-hero { grid-template-columns:1fr } .fw-steps { grid-template-columns:repeat(2,minmax(0,1fr)) } }
-@media (max-width:600px) { .fw-steps, .fw-more { grid-template-columns:1fr } }
 
 /* Keep the tool switcher and the current task together. */
 .mast { margin:2rem 0 1.1rem }
@@ -361,16 +341,96 @@ dialog.confirm .inline { display:flex; gap:.5rem; align-items:center; font-size:
 .lab-reference summary { cursor:pointer; font-weight:600 }
 .lab-reference[open] summary { margin-bottom:1rem }
 .lab-reference .sdk-steps { margin-bottom:0 }
-#firmware .check-heading { font-size:1.25rem; margin:1.7rem 0 .4rem }
-#firmware .fw-steps { display:block; margin:.5rem 0 1.5rem }
-#firmware .fw-steps li { display:grid; grid-template-columns:2rem 12rem 1fr; align-items:baseline; background:transparent; padding:1rem 0; border:0; border-bottom:1px solid var(--line); border-radius:0 }
-#firmware .fw-steps li::before { color:#286355 }
-#firmware .fw-steps p { font-size:.96rem }
-@media(max-width:640px) {
-  .mast { margin:1.3rem 0 1rem }
+
+/* Each Lab tool shares one navigation column and one work area. */
+.lab-page main { max-width:1160px }
+.lab-page .mast { margin:2rem 0 }
+.mast h1 { font-size:2rem }
+.lab-page .tabs { background:none; padding:0; border-radius:0 }
+.tabs a { color:#52605c }
+.tabs a[aria-current] { background:#dfede6; color:#154b40; box-shadow:none; font-weight:650 }
+body:not(.live):has(#firmware:not([hidden]), #create:not([hidden])) #connect { display:none }
+.workspace section, #welcome { scroll-margin-top:8rem }
+.workspace h2, #welcome h2, .sdk-hero h2, #firmware .fw-hero h2 { margin:0; font-size:clamp(1.7rem,3vw,2.25rem); letter-spacing:-.043em }
+.workspace section p, .paths p { line-height:1.55 }
+.workspace a:not(.action,.minor) { color:#205c50; text-decoration-color:#8aac9f }
+.lab-page .action, #firmware .action { background:#183e36; color:white; border:0; border-radius:.6rem; padding:.78rem 1.15rem }
+.lab-page .action:hover, #firmware .action:hover { background:#245d50 }
+#release { display:flex; align-items:center; gap:1.15rem; flex-wrap:wrap; margin:1.45rem 0 2.4rem }
+#firmware .action { margin:0; display:inline-flex; text-decoration:none; font-size:1rem }
+.release-info { font-size:.88rem; font-weight:550; color:#354843; line-height:1.45 }
+.release-info small { display:block; font-size:.85rem; font-weight:400; color:var(--muted) }
+#firmware { max-width:44rem }
+#firmware h3 { margin:0 0 .85rem; font-size:1.2rem }
+.fw-steps { margin:0; padding:0 0 0 1.25rem; display:grid; gap:.85rem; color:#43514e; line-height:1.55 }
+.fw-steps li { padding-left:.3rem }
+.fw-steps li::marker { color:#40856f }
+.fw-steps strong { color:var(--text); font-weight:620 }
+#firmware .setup-warning { margin:1.4rem 0; padding:.9rem 1.1rem; color:#653714; background:#fff0df; border-radius:.55rem; font-size:.93rem }
+.fw-more { display:flex; flex-wrap:wrap; gap:1rem 2rem }
+.fw-more details { margin:0; min-width:0; max-width:100%; font-size:.91rem }
+.fw-more details[open] { flex:1 0 100% }
+.fw-more summary, .lab-reference summary { color:#225649; font-weight:550; cursor:pointer }
+.fw-more summary:hover, .lab-reference summary:hover { text-decoration:underline }
+#firmware #unavailable { margin:1rem 0 2rem }
+#unavailable a { display:block; margin-top:.5rem }
+.lab-page .note, .lab-reference, .community, .sdk-notes, .entry { border:0; padding-top:0 }
+.lab-reference { padding:.65rem 0; margin:.4rem 0 }
+.sdk-hero { padding:0 0 1.5rem; align-items:start }
+.sdk-hero .eyebrow { margin-bottom:.75rem }
+.sdk-code { box-shadow:none; border-radius:.8rem }
+.sdk-actions .minor { padding:.5rem .3rem; border:0; color:#245d50; background:transparent; font-size:.9rem }
+.sdk-api article, .sdk-steps li { border:0; padding:.6rem 0; background:none }
+.sdk-api, .sdk-steps { gap:1.25rem }
+.lab-page .community { justify-content:center; font-size:.8rem; margin-top:4rem }
+.community strong { display:none }
+.community a { text-decoration:none }
+.community a:hover { text-decoration:underline }
+#apps .capacity { margin-top:1rem }
+#catalog .entry { padding-block:1.4rem; border:0 }
+.paths article, .paths .first { border:0; border-radius:0; background:none; color:var(--text); padding:0 }
+.paths .first p, .paths p { color:var(--muted); max-width:34ch; margin-bottom:1.2rem }
+.paths svg { position:static; width:6.25rem; margin:0 0 1rem; color:#e0eae4; z-index:0 }
+.paths h3 { max-width:none; font-size:1.25rem }
+.paths { gap:2.5rem; margin-top:2rem }
+@media(min-width:861px) {
+  .lab-page main { display:grid; grid-template-columns:10.5rem minmax(0,1fr); grid-template-rows:auto auto auto 1fr auto; column-gap:clamp(2rem,5vw,4.5rem); align-items:start; padding-top:clamp(2rem,5vw,4rem) }
+  .lab-page .mast { display:contents }
+  .lab-page .mast > div { grid-area:1/1; margin-bottom:1.3rem }
+  .lab-page .tabs { grid-area:2/1; display:grid; gap:.25rem; width:100% }
+  .tabs a { padding:.66rem .9rem }
+  .lab-page #connect { grid-area:3/1; margin-top:1.2rem; padding-inline:.65rem }
+  .lab-content { grid-area:1/2/5/3; min-width:0 }
+  .lab-page #notice { margin:0 0 1.2rem }
+  .lab-page #status { margin:0 0 .8rem; padding:0 }
+  .lab-page .workspace, .lab-page #welcome { margin:0; min-width:0 }
+  .lab-page .community { grid-column:2; grid-row:5 }
+  .lab-page .workspace:not(.wide) { gap:1.4rem; grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@media(max-width:860px) {
+  .lab-page .mast { margin:1.4rem 0 .85rem }
   .tabs { width:100%; gap:0 }
-  .tabs a { flex:1; text-align:center; font-size:.82rem; padding:.6rem .26rem }
-  #firmware .fw-steps li { grid-template-columns:1.8rem 1fr }
-  #firmware .fw-steps p { grid-column:2 }
-  .workspace,#welcome { margin-top:1.4rem }
+  .tabs a { flex:1; text-align:center; font-size:.85rem; padding:.58rem .2rem }
+  .workspace, #welcome { margin-top:1.7rem }
+  .lab-page .tools { width:100% }
+  #release { gap:.8rem }
+  .lab-page .community { justify-content:start }
+}
+@media(max-width:600px) {
+  .paths article, .paths .first { padding-left:4.25rem }
+  .paths svg { position:absolute; width:3.75rem; top:0; left:0 }
+  .paths { gap:2rem }
+  .paths p { max-width:none }
+  .sdk-code pre { font-size:.72rem }
+}
+
+#apps .catalog-help { font-size:.88rem; margin:.6rem 0 0 }
+.catalog .review { margin-left:.6rem; padding:.2rem .45rem; color:#81450a; background:#fff0d9; font-size:.73rem; font-weight:600; border-radius:.4rem }
+.catalog .review.tested { background:#e2efe7; color:#205c50 }
+.catalog .app-actions { align-items:center; gap:.75rem }
+.catalog .try-app { font-size:.88rem; font-weight:600; white-space:nowrap; text-decoration:none }
+.catalog .try-app:hover { text-decoration:underline }
+@media(max-width:640px) {
+  #catalog .app-actions { max-width:none; grid-column:1/-1; justify-content:start; padding:0; margin:0 }
+  #catalog .entry .button-guide { grid-column:1/-1 }
 }

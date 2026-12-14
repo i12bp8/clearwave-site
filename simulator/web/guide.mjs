@@ -15,6 +15,21 @@ const pages = links.map(link => {
   chapters.add(new Option(link.textContent, link.hash));
   return { link, section, group, text: section.textContent.toLowerCase() };
 });
+// Group optional walkthroughs while leaving installation and safety guidance visible.
+for (const section of document.querySelectorAll("#doc-start, #doc-build")) {
+  const headings = [...section.querySelectorAll(":scope > h3")];
+  const keep = section.id === "doc-start" ? 2 : 1;
+  for (const heading of headings.slice(keep)) {
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = heading.textContent;
+    heading.replaceWith(details);
+    details.append(summary);
+    while (details.nextElementSibling && !details.nextElementSibling.matches("h3")) {
+      details.append(details.nextElementSibling);
+    }
+  }
+}
 document.documentElement.classList.add("enhanced");
 chapters.hidden = false;
 function show() {
@@ -35,6 +50,8 @@ function show() {
   }
   article.querySelector("[data-hit]")?.removeAttribute("data-hit");
   if (hit && current.section.contains(hit)) {
+    const parent = hit.closest("details");
+    if (parent) parent.open = true;
     hit.setAttribute("data-hit", "");
     hit.scrollIntoView({block:"start",behavior:"instant"});
   } else window.scrollTo({ top: 0, behavior: "instant" });
@@ -46,7 +63,7 @@ function filter() {
   for (const page of pages) {
     const {link, section} = page;
     link.querySelector("small")?.remove();
-    page.hit = query && [...section.querySelectorAll("h2,h3,h4,p,li,tr,pre")]
+    page.hit = query && [...section.querySelectorAll("h2,h3,h4,summary,p,li,tr,pre")]
       .find(node => node.textContent.toLowerCase().includes(query));
     const found = !query || Boolean(page.hit);
     if (page.hit) {
