@@ -52,7 +52,7 @@ Press **M 9**. *Save as new channel* stores the current frequency, mode, filter,
 
 Press **✱** to open Channels on your current saved station. The number beside the title belongs to the highlighted channel. Press **✱** again to show your last eight saved stations with the previous one selected. **M** tunes, the arrows browse and **✱** cycles through Favorites and back to All. Empty lists are skipped.
 
-Press the upper side key on a highlighted channel to pin it. A star beside the title marks a favorite. Press the same key to unpin it. You can pin up to 16 stations until power off. In the browser, use **S**.
+Press the upper side key on a highlighted channel to pin it. A star beside the title marks a favorite. Press the same key to unpin it. You can pin up to 16 stations. Saved pins return after a restart if the bank, channel numbers and frequencies still match. In the browser, use **S**.
 
 Recent clears when the radio restarts. Browsing and scanning through a station do not add it. Keep a saved station with **M** to include it. Manually entered frequencies are separate.
 
@@ -88,7 +88,9 @@ For automatic locking, open **Keys** in Settings and select Auto lock. Press **M
 
 ## Choose side key shortcuts
 
-Open **Keys** in Settings and highlight Upper key or Lower key. Press **M**, choose Scan, Tune, Channels, A/B, Apps, Settings, Lock or Reverse, then press **M**. **EXIT** cancels an edit.
+Open **Keys** in Settings and highlight Upper key or Lower key. Press **M**, choose Scan, Tune, Channels, A/B, Apps, Settings, Lock, Reverse, Sound or Call fav 1, then press **M**. **EXIT** cancels an edit.
+
+**Sound** opens listening controls directly. **Call fav 1** tunes the first pinned channel. With no pins it opens Channels so you can highlight a station and pin it with the upper key. Removing the first pin makes the next favorite the new shortcut. This action only tunes.
 
 These shortcuts apply on the home screen. In Channels the upper key still pins a favorite. The lower key still takes you home from menus. The keypad **F** always opens Tune from home.
 
@@ -107,3 +109,11 @@ Press **M 7**, or open Battery in Settings, to see estimated charge, measured vo
 Press **✱** on the Battery screen to toggle Light on RX. With a timed backlight, an incoming signal keeps the light on until the call ends and the light timer runs out. Open monitoring does not keep the light awake. Backlight Off takes precedence.
 
 The radio reads the saved display and receive-light preferences on startup. The journal keeps these settings across restarts. The simulator models voltage from the battery slider using the 2200 mAh discharge curve.
+
+## RF log and shortcuts
+
+Press **M** then the **lower side key** to open the RF log. Browse with the arrows, cycle All, RX and TX with **✱**, tune with **M** or leave with **EXIT**. Lab’s Remote tab can export the log to CSV. The log holds up to 32 entries. Only the newest 12 are retained at the next settings save.
+
+Under **M 3 8 M**, rows 5–7 assign home-screen holds for the upper side key, lower side key and M. Hold for about 0.65 seconds. Select Off to keep only taps. Row 8 adjusts LCD contrast.
+
+Use **F ✱ 5 M** to switch between 12.5 and 6.25 kHz receive filters for narrow FM. This leaves transmit bandwidth unchanged.

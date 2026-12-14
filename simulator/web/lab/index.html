@@ -24,7 +24,7 @@
       <button id="connect" class="action" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 3v5m6-5v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg><span>Connect radio</span></button>
     </div>
     <nav class="tabs" aria-label="Lab tools">
-      <a href="#remote">Remote</a><a href="#apps">Apps</a><a href="#create">Create</a><a href="#firmware">Firmware</a>
+      <a href="#remote">Remote</a><a href="#apps">Apps</a><a href="#create">Create</a><a href="#boot">Boot image</a><a href="#firmware">Firmware</a>
     </nav>
     <div class="lab-content">
     <div id="notice" class="notice" role="alert" hidden>
@@ -101,6 +101,17 @@
               </div>
             </div>
           </fieldset>
+          <details class="rf-log">
+            <summary>RF log</summary>
+            <p>Read the last 32 radio events, newest first. Only the last 12 can carry over after a restart.</p>
+            <div class="art-actions">
+              <button id="log-read" disabled>Read log</button>
+              <select id="log-filter" aria-label="Filter RF log"><option value="">All</option><option>RX</option><option>TX</option></select>
+              <button id="log-csv" disabled>Save CSV</button>
+            </div>
+            <p role="status" id="log-status"></p>
+            <table hidden id="log-table"><thead><tr><th>Mode</th><th>MHz</th><th>CH</th><th>Sec</th><th>Peak</th></tr></thead><tbody></tbody></table>
+          </details>
           <div class="note">Remote works with ClearWave installed. PTT is not available remotely. The Transmit settings page and cable import need the radio's own keys.</div>
         </section>
         <section id="apps" hidden>
@@ -204,10 +215,48 @@ fn main(r: Radio) {
           </div>
           </details>
         </section>
+        <section id="boot" hidden>
+          <h2>Boot image</h2>
+          <p>Start with your call sign or a picture. Everything stays on this device.</p>
+          <div class="art-grid">
+            <div>
+              <div class="panel">
+                <div class="labels"><span>Startup preview</span><span>128 × 64</span></div>
+                <canvas id="art-screen" width="512" height="320" aria-label="Boot image on the radio LCD"></canvas>
+                <div class="strip"><span>ClearWave</span><span id="art-ink"></span></div>
+              </div>
+              <div class="art-actions">
+                <button id="art-png">Save PNG</button><button id="art-bin">Save bitmap</button>
+              </div>
+              <p class="note">The preview uses the LCD’s pixel shape. PNG files are 128 × 64. The 1 KB bitmap keeps the exact radio pixels.</p>
+            </div>
+            <fieldset id="art-settings">
+              <legend>Artwork</legend>
+              <label for="art-call">Call sign or name</label>
+              <input id="art-call" maxlength="16" spellcheck="false" placeholder="Your call sign" value="ClearWave">
+              <label class="art-file" for="art-file">Choose or drop an image
+                <small>PNG, JPG, WebP or 1 KB bitmap</small>
+                <input type="file" id="art-file" accept="image/png,image/jpeg,image/webp,.bin">
+              </label>
+              <div class="art-actions">
+                <label>Framing<select id="art-fit"><option value="fit">Fit</option><option value="fill">Fill</option><option value="exact">Stretch</option></select></label>
+                <label>Style<select id="art-mode"><option value="auto">Auto</option><option value="solid">Solid</option><option value="dots">Dither</option></select></label>
+              </div>
+              <label for="art-threshold">Threshold <output id="art-value">128</output></label>
+              <input id="art-threshold" type="range" min="1" max="255" value="128">
+              <div class="art-actions"><label><input id="art-invert" type="checkbox"> Invert</label><button id="art-reset">Factory logo</button></div>
+            </fieldset>
+          </div>
+          <div class="art-actions art-radio">
+            <button id="art-read" disabled>Get from radio</button>
+            <button id="art-write" class="action" disabled>Upload to radio</button>
+          </div>
+          <p role="status" id="art-status">Connect a ClearWave radio to transfer an image.</p>
+        </section>
         <section id="firmware" hidden>
           <div class="fw-hero">
             <h2>Install ClearWave</h2>
-            <p>For the Quansheng UV-K5(8) V3. Use Chrome or Edge on a computer with a programming cable.</p>
+            <p>For the Quansheng UV-K5(8) V3. Use desktop Chrome or Edge with a CH340 cable. Coming from stock or Fusion 7? Start with a backup.</p>
             <div id="release" hidden>
               <a class="action" id="release-install">Open installer →</a>
               <span class="release-info">Experimental beta <span id="release-version"></span><small id="release-build"></small></span>
@@ -217,10 +266,11 @@ fn main(r: Radio) {
           <h3>Before you start</h3>
           <ul class="fw-steps">
             <li><strong>Verify the hardware.</strong> You need a PY32F071 chip and factory bootloader 7.00.07. The cable cannot identify the board. <a href="/docs.html#doc-lab">Check compatibility</a></li>
-            <li><strong>Back up this radio.</strong> The installer includes a backup step. Stop if it cannot read the radio and you have no verified backup from this unit.</li>
+            <li><strong>Back up this radio.</strong> Save the JSON and calibration.dat, then select both for verification. If the read fails, stop unless you have a verified backup from this exact unit.</li>
             <li><strong>Choose a build.</strong> Start with receive only. For transmission, check your <a href="/docs.html#doc-transmit">band and licence limits</a>.</li>
           </ul>
           <p class="setup-warning"><strong>First setup erases channels, settings and apps</strong> when you confirm with M on the radio. Calibration stays intact.</p>
+          <p>After setup, <a href="/docs.html#doc-chirp">program channels in CHIRP</a> or open <a href="#remote">Remote</a> to connect. Only one program can use the cable at a time.</p>
           <div class="fw-more">
             <details id="checksums" hidden><summary>Image checksums</summary>
               <dl class="fw-sums">

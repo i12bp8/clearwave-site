@@ -158,6 +158,8 @@ def pages(output, owner, base, sources):
 
 - [Interactive simulator]({origin})
 - [Compatibility and backups]({origin}docs.html#doc-lab)
+- [Program channels with CHIRP]({origin}docs.html#doc-chirp)
+- [Boot image editor]({origin}lab/#boot)
 - [App SDK and limits]({origin}docs.html#doc-build)
 - [Radio Lab]({origin}lab/)
 - [Firmware releases]({repo}firmware/releases)
@@ -180,12 +182,13 @@ def pages(output, owner, base, sources):
             canonical = origin + routes[key]
             title = re.search(r"<title>(.*?)</title>", text)[1]
             desc = re.search(r'<meta name="description" content="([^"]+)"', text)[1]
+            card = "share.png" if (output / "share.png").is_file() else "screens/radio.png"
             meta = f"""<link rel="canonical" href="{canonical}">
   <meta property="og:url" content="{canonical}">
   <meta property="og:type" content="website">
   <meta property="og:title" content="{title}">
   <meta property="og:description" content="{desc}">
-  <meta property="og:image" content="{origin}screens/radio.png">
+  <meta property="og:image" content="{origin}{card}">
   <meta name="twitter:card" content="summary_large_image">"""
             if key == "index.html":
                 schema = {"@context": "https://schema.org", "@type": "SoftwareSourceCode",

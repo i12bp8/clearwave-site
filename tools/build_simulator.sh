@@ -27,7 +27,7 @@ for item in lab apps flasher.html firmware flasher screens; do
     fi
 done
 mkdir -p "$output/lab"
-cp simulator/web/lab/{index.html,lab.css,lab.mjs,viewer.mjs,studio.mjs} "$output/lab/"
+cp simulator/web/lab/{index.html,lab.css,lab.mjs,art.mjs,viewer.mjs,studio.mjs} "$output/lab/"
 cp simulator/web/flasher/{serial,protocol,notes}.mjs "$output/lab/"
 # Only the exact packages approved after private testing can reach Lab.
 mkdir -p "$output/apps"

@@ -1,6 +1,6 @@
 # Getting started
 
-ClearWave is open-source firmware for the **Quansheng UV-K5(8) V3**. Start in the [simulator](https://i12bp8.github.io/clearwave-site/) with four sample channels. No cable is needed.
+ClearWave is experimental open-source Rust firmware for the **Quansheng UV-K5(8) V3**. Start in the [simulator](https://i12bp8.github.io/clearwave-site/) with four sample channels. No cable is needed.
 
 ## Find your first channel
 
@@ -20,6 +20,7 @@ The browser uses generated signals. Reception, audio quality and battery life ne
 ## Use your own radio
 
 - [Check compatibility and make a backup](lab.md) before connecting your radio.
+- [Program your channels with CHIRP](chirp.md) after setup.
 - [Add FM Radio](install-apps.md) if ClearWave is already installed.
 - [Build an app](apps.md) with the Rust SDK.
 

@@ -18,9 +18,10 @@ ROOT = Path(__file__).resolve().parents[1]
 # (slug, title, source)
 DOCUMENTS = (
     ("start", "Getting started", "docs/quick-start.md"),
+    ("lab", "Check and install", "docs/lab.md"),
+    ("chirp", "Program with CHIRP", "docs/chirp.md"),
     ("front-panel", "Keys and shortcuts", "docs/front-panel.md"),
     ("scan", "Find a signal", "docs/scanning.md"),
-    ("lab", "Check and install", "docs/lab.md"),
     ("apps", "Add FM Radio", "docs/install-apps.md"),
     ("build", "Build an app", "docs/apps.md"),
     ("transmit", "Transmitting safely", "docs/transmit.md"),
@@ -202,7 +203,7 @@ def build(output):
 
             f"{body}\n</section>"
         )
-        group = {"start": "Radio guide", "lab": "Radio Lab", "transmit": "Reference"}.get(slug)
+        group = {"start": "Get started", "front-panel": "On the radio", "apps": "Apps", "transmit": "Reference"}.get(slug)
         if group:
             contents.append(f'<li class="group">{group}</li>')
         contents.append(f'<li><a href="#doc-{slug}">{html.escape(title)}</a></li>')

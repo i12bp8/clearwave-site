@@ -434,3 +434,32 @@ body:not(.live):has(#firmware:not([hidden]), #create:not([hidden])) #connect { d
   #catalog .app-actions { max-width:none; grid-column:1/-1; justify-content:start; padding:0; margin:0 }
   #catalog .entry .button-guide { grid-column:1/-1 }
 }
+
+.art-grid { display:grid; grid-template-columns:1.35fr 1fr; gap:clamp(1.3rem,4vw,3rem); margin:1.7rem 0; align-items:start }
+.art-grid > * { min-width:0 }
+.art-grid .panel { padding:1.3rem; background:linear-gradient(150deg,#303737,#121617); color:white; border-radius:1.15rem }
+.art-grid .panel .labels,.art-grid .strip { color:#eee; font-size:.78rem }
+.art-grid fieldset { border:0; margin:0; padding:0 }
+.art-grid legend { position:absolute; clip-path:inset(100%) }
+#art-settings label { margin:.7rem 0 .4rem; font-size:.88rem }
+#art-settings label:first-of-type { margin-top:0 }
+#art-settings .art-file { display:grid; position:relative; text-align:center; gap:.3rem; border:1px dashed #85a69a; border-radius:.7rem; background:#edf5f0; color:#184a40; padding:1rem; margin-top:.8rem }
+.art-file:focus-within { outline:2px solid #28785f }
+.art-file small { font-weight:400 }
+#art-file { position:absolute; inset:0; opacity:0; height:100%; cursor:pointer }
+.art-actions { display:flex; gap:.65rem; flex-wrap:wrap; align-items:center; margin-top:.8rem }
+#art-settings .art-actions label { flex:1; margin:0 }
+#art-settings select { margin-top:.3rem }
+#art-settings input { accent-color:#216b56 }
+#art-settings input[type=checkbox] { width:1rem; height:1rem; vertical-align:middle }
+#art-threshold { padding:0; height:1.4rem }
+#art-value { float:right; font-family:var(--mono) }
+.art-radio { border-top:1px solid var(--line); padding-top:1rem }
+#art-status { font-size:.95rem; min-height:2em }
+@media(max-width:680px) { .art-grid { grid-template-columns:1fr } .tabs { flex-wrap:wrap } .tabs a { white-space:nowrap } }
+.rf-log { margin-top:1.3rem; font-size:.9rem }
+.rf-log summary { cursor:pointer; font-weight:650; color:#205c50 }
+.rf-log select { width:auto; height:2.65rem; font-size:.9rem }
+.rf-log table { width:100%; text-align:right; font-variant-numeric:tabular-nums; border-collapse:collapse }
+.rf-log td,.rf-log th { padding:.45rem .1rem; border-bottom:1px solid var(--line) }
+.rf-log :is(td,th):first-child { text-align:left }

@@ -8,6 +8,7 @@ import { Viewer } from "./viewer.mjs";
 const $ = id => document.getElementById(id);
 const canvas = $("lcd");
 const tell = message => { $("status").textContent = message; };
+let bootReady = false;
 const panels = [...document.querySelectorAll(".tools section")];
 const nav = [...document.querySelectorAll(".tabs a")];
 let cable, viewer, ping, deadline, writing = false;
@@ -45,6 +46,8 @@ function remoteState() {
   document.querySelector(".workspace").classList.toggle("wide", !remote);
   if (remote && cable) draw();
   $("controls").disabled = !live;
+  if (bootReady) $("log-read").disabled = !live || stockStorage || installing;
+  if (bootReady) art.connected(live && !stockStorage && !installing);
 }
 
 function draw() {
@@ -125,6 +128,8 @@ async function disconnect(message, refresh = false) {
   const port = cable;
   if (!port) return;
   cable = null;
+  records = [];
+  showLog();
   clearInterval(ping);
   clearTimeout(deadline);
   $("connect").disabled = true;
@@ -1022,3 +1027,83 @@ try {
 $("unavailable").hidden = !$("release").hidden;
 
 new ResizeObserver(draw).observe(canvas);
+
+// Boot images share the cable with installs but never use the installer or CHIRP.
+import { bootStudio } from "./art.mjs";
+async function radioTransfer(work) {
+  const session = cable;
+  await linkReady;
+  if (!session || session !== cable || !viewer?.ready || stockStorage || installing)
+    throw Error("Connect a supported ClearWave radio and finish other transfers.");
+  installing = true;
+  remoteState();
+  try {
+    await work(async (op, data) => {
+      if (session !== cable) throw Error("Radio disconnected.");
+      const reply = await exchange(encode(op, data), op + 128, 3500);
+      if (session !== cable || !reply?.length)
+        throw Error("No response. Check the connection and that your firmware supports this feature.");
+      return reply;
+    });
+  } finally {
+    installing = false;
+    remoteState();
+  }
+}
+const art = bootStudio(paintLcd, radioTransfer);
+let records = [];
+const filteredLog = () => records.filter(r => !$("log-filter").value || r.mode === $("log-filter").value);
+function showLog() {
+  const rows = filteredLog();
+  const table = $("log-table");
+  table.hidden = $("log-csv").disabled = !rows.length;
+  const body = table.tBodies[0];
+  body.replaceChildren();
+  for (const r of rows) {
+    const row = body.insertRow();
+    for (const value of [r.mode + (r.saved ? " *" : ""),r.mhz,r.ch || "–",r.seconds,r.peak || "–"])
+      row.insertCell().textContent = value;
+  }
+  $("log-status").textContent = records.length ? rows.length+" events · * saved before restart" : "";
+}
+$("log-filter").onchange = showLog;
+$("log-csv").onclick = () => {
+  const lines = ["mode,frequency_mhz,channel,duration_seconds,peak_segments,previous_session",
+    ...filteredLog().map(r => [r.mode,r.mhz,r.ch,r.seconds,r.peak,r.saved].join(","))];
+  const a = document.createElement("a");
+  a.download = "clearwave-log.csv";
+  a.href = URL.createObjectURL(new Blob([lines.join("\r\n")],{type:"text/csv"}));
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href),5000);
+};
+$("log-read").onclick = async () => {
+  records = [];
+  showLog();
+  $("log-status").textContent = "Reading…";
+  try {
+    await radioTransfer(async ask => {
+      const result = [];
+      let sequence;
+      for (let page=0; page<4; page++) {
+        const data = await ask(0x7c1f,Uint8Array.of(page));
+        if (data.length !== 84 || data[0] !== 1 || data[1] !== page || data[3] > 32)
+          throw Error("Unexpected log reply.");
+        if (page && data[2] !== sequence) throw Error("New activity arrived. Read the log again.");
+        sequence = data[2];
+        const view = new DataView(data.buffer,data.byteOffset,data.byteLength);
+        for (let i=4; i<84 && result.length<data[3]; i+=10) {
+          const tx = data[i+9]&1, channel = view.getUint16(i+4,true);
+          result.push({mode:tx?"TX":"RX",mhz:(view.getUint32(i,true)/100000).toFixed(5),
+            ch:channel===65535?"":channel+1,seconds:view.getUint16(i+6,true),
+            peak:tx?"":data[i+8],saved:Boolean(data[i+9]&2)});
+        }
+        if (result.length === data[3]) break;
+      }
+      records = result;
+      showLog();
+      if (!records.length) $("log-status").textContent = "No activity recorded yet.";
+    });
+  } catch (error) { $("log-status").textContent = error.message; }
+};
+bootReady = true;
+remoteState();

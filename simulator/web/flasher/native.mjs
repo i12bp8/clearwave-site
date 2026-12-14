@@ -107,6 +107,8 @@ async function connect(demo) {
       $("install").textContent = "Simulate install";
     }
     state.radio = new Radio(state.transport);
+    resetFiles();
+    $("backup-files").disabled = false;
     Object.assign(state, { backup: null, backupSaved: false });
     $("same-unit").checked = false;
     $("backup-next").disabled = true;
@@ -131,19 +133,63 @@ async function connect(demo) {
 const base64 = (bytes) => btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(""));
 const unbase64 = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
+let exportedJSON, checkNumber = 0;
+function resetFiles() {
+  checkNumber++;
+  exportedJSON = null;
+  state.backupSaved = false;
+  $("backup-next").disabled = true;
+  $("verify-files").value = "";
+  $("verify-panel").hidden = true;
+  $("same-unit").checked = false;
+  $("download-backup").disabled = true;
+  $("download-calibration").disabled = true;
+}
+
+async function verifySaved() {
+  const check = ++checkNumber;
+  const source = state.backup;
+  state.backupSaved = false;
+  $("backup-next").disabled = true;
+  const files = [...$("verify-files").files];
+  const json = files.find(f => /\.json$/i.test(f.name));
+  const dat = files.find(f => /\.dat$/i.test(f.name));
+  const status = $("backup-state");
+  if (!source || !json || !dat || files.length !== 2)
+    return status.textContent = "Select both saved files together, one JSON and one DAT.";
+  try {
+    if (!exportedJSON || dat.size !== 512 || json.size !== new Blob([exportedJSON]).size ||
+        await json.text() !== exportedJSON) throw Error();
+    const bytes = new Uint8Array(await dat.arrayBuffer());
+    if (!source.calibration.every((byte,i) => bytes[i] === byte)) throw Error();
+    if (check !== checkNumber || state.backup !== source) return;
+    state.backupSaved = true;
+    $("backup-next").disabled = false;
+    status.textContent = "Both saved files match this read. Keep them private and save a second copy.";
+  } catch {
+    if (check === checkNumber) status.textContent = "Files do not match. Choose the latest pair from this read or download both again.";
+  }
+}
+$("verify-files").addEventListener("change", verifySaved);
+
 async function readBackup() {
+  resetFiles();
+  state.backup = null;
+  $("backup-files").disabled = true;
   $("read-backup").disabled = true;
   $("backup-state").textContent = "Reading… keep the radio on.";
   try {
     state.backup = await state.radio.backup((f) => bar("backup-bar", f));
     const checked = state.backup.identity.unchecked ? " Its memory matched the stock layout, checked on this radio's own channels." : "";
     $("backup-state").textContent =
-      `Found ${state.backup.identity.name}.${checked} Calibration read twice and matched. Now download the backup to continue.`;
+      `Found ${state.backup.identity.name}.${checked} Calibration read twice and matched. Download both files and select them below to check your copies.`;
     $("fresh-note").hidden = false;
     $("download-calibration").disabled = false;
+    $("verify-panel").hidden = false;
     $("download-backup").disabled = false;
   } catch (error) {
     $("read-backup").disabled = false;
+    $("backup-files").disabled = false;
     if (["timeout", "unsupported"].includes(error.code)) {
       $("older").open = true;
       // Name what the radio reported: it is what an owner needs to ask for help.
@@ -153,6 +199,12 @@ async function readBackup() {
 }
 
 async function downloadBackup() {
+  const source = state.backup;
+  const check = ++checkNumber;
+  state.backupSaved = false;
+  $("backup-next").disabled = true;
+  $("verify-files").value = "";
+  exportedJSON = null;
   const { identity, layout, calibration, configuration, bootLogo } = state.backup;
   const map = Object.values(LAYOUTS).find((entry) => entry.id === layout);
   const regions = {};
@@ -170,13 +222,13 @@ async function downloadBackup() {
     regions,
   };
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }));
+  if (check !== checkNumber || state.backup !== source) return;
+  exportedJSON = JSON.stringify(file, null, 2);
+  link.href = URL.createObjectURL(new Blob([exportedJSON], { type: "application/json" }));
   link.download = `clearwave-backup-${file.created.slice(0, 19).replace(/[:T]/g, "-")}.json`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 2000);
-  state.backupSaved = true;
-  $("backup-state").textContent = "Backup downloaded. Keep the file somewhere safe.";
-  $("backup-next").disabled = false;
+  $("backup-state").textContent = "Save calibration.dat too. Select both saved files below to verify them.";
 }
 
 /** The 512 calibration bytes alone, as UV Studio saves and restores them. */
@@ -190,6 +242,9 @@ function downloadCalibration() {
 
 /** A backup saved earlier: the JSON above, or the backup tool's four .bin files. */
 async function loadBackupFiles() {
+  resetFiles();
+  state.backup = null;
+  $("read-backup").disabled = $("backup-files").disabled = true;
   state.backupSaved = false;
   $("backup-next").disabled = true;
   const files = [...$("backup-files").files];
@@ -243,6 +298,8 @@ async function loadBackupFiles() {
   } catch (error) {
     state.backup = null;
     $("backup-state").textContent = (error.message || "Cannot read that backup.") + " Nothing was written.";
+  } finally {
+    $("read-backup").disabled = $("backup-files").disabled = false;
   }
 }
 
@@ -292,7 +349,7 @@ async function checkImage() {
 function prepareSummary() {
   const rows = [
     ["Radio", state.demo ? "UV-K5(8) V3 (virtual)" : "UV-K5(8) V3 or UV-K1 · Verify below"],
-    ["Backup", state.backup?.identity.firmware === "file" ? "Saved file, checked" : "Read and downloaded"],
+    ["Backup", state.backup?.identity.firmware === "file" ? "Saved file, checked" : "Both files verified"],
     ["Firmware", `ClearWave ${release.version} ${chosen().build} · ${state.firmware.sha256.slice(0, 12)}…`],
 
   ];

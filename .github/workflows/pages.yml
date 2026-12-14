@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           repository: ${{ github.repository_owner }}/clearwave-firmware
-          ref: c0ee963b57a9d3d5c00c2cfb0f416a5b87966727
+          ref: 5ce651b4361262e9b84637cf242c1773d6f4ddc8
           path: firmware-source
           persist-credentials: false
       - uses: actions/checkout@v7.0.1

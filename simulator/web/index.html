@@ -28,13 +28,14 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="live-dot"></span> Quansheng UV-K5(8) V3</p>
         <h1 id="hero-title">Try ClearWave<span>.</span></h1>
-        <p class="lede">Open-source Rust firmware with installable apps. Try the keypad and sample signals here, without a radio.</p>
+        <p class="lede">Open-source radio firmware written in Rust. Try the keypad, scan sample channels and launch an app right here. No cable needed.</p>
         <form id="preview" class="app-launcher" hidden>
           <select id="demo-picker" aria-label="Simulator app" required>
             <option value="" selected disabled>Choose an app…</option>
           </select>
           <button type="submit" disabled>Open app</button>
         </form>
+        <div class="start-links"><a class="cta" href="docs.html#doc-lab">Set up my radio →</a><a href="docs.html#doc-start">First steps</a></div>
         <p class="shortcut-heading">Radio shortcuts</p>
         <div class="shortcuts" aria-label="Try a radio shortcut">
           <button data-demo="channels" aria-pressed="false" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h1m4 0h13M3 12h1m4 0h13M3 19h1m4 0h10"/></svg><span>Saved channels</span><kbd>✱</kbd></button>
@@ -108,7 +109,17 @@
 
     <section class="project paths" aria-label="Explore ClearWave">
       <div>
-        <h2>Make the radio yours</h2>
+        <h2>Program your channels</h2>
+        <p>Bring your memories into CHIRP, choose FM or AM and organize scan lists. Press M then 4 to start listening.</p>
+        <a href="docs.html#doc-chirp">Set up CHIRP →</a>
+      </div>
+      <div>
+        <h2>Make it yours</h2>
+        <p>Preview a callsign on the LCD, save your current boot image or upload new artwork. Assign your favorite shortcuts on the radio.</p>
+        <a href="/lab/#boot">Design a boot image →</a>
+      </div>
+      <div>
+        <h2>Expand with apps</h2>
         <p>Start with FM Radio or explore a band with Spectrum. Install apps individually and keep the firmware in place.</p>
         <a href="/lab/#apps">Browse apps →</a>
       </div>
@@ -122,7 +133,7 @@
       <header>
         <div>
           <h2 id="project-title">Use ClearWave on your radio</h2>
-          <p>Experimental beta for the UV-K5(8) V3 with a PY32F071 and factory bootloader 7.00.07. First setup erases channels and settings. Check compatibility and back up your radio first.</p>
+          <p>Work in progress · Receive only by default. Check for a UV-K5(8) V3 with a PY32F071 and factory bootloader 7.00.07. First setup erases channels and settings. Save your channels, calibration and a recovery image before installing.</p>
         </div>
         <a class="cta" href="/lab/#firmware">Installer &amp; compatibility →</a>
       </header>
@@ -131,6 +142,7 @@
   <footer>
     <p>ClearWave · Apache-2.0 · Independent of Quansheng</p>
     <a href="https://github.com/i12bp8/clearwave-firmware">Firmware on GitHub ↗</a>
+    <a href="https://github.com/i12bp8/clearwave-firmware/issues">Report a problem ↗</a>
     <a href="docs.html#doc-credits">Credits and sources</a>
   </footer>
 </body>

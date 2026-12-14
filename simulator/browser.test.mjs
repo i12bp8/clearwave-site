@@ -18,7 +18,7 @@ const files = new Map([
   ["/lab", ["lab/index.html", "text/html"]],
   ["/lab/", ["lab/index.html", "text/html"]],
   ["/lab/lab.css", ["lab/lab.css", "text/css"]],
-  ...["studio","lab","viewer","protocol","serial","notes"].map(name => [`/lab/${name}.mjs`, [`lab/${name}.mjs`, "text/javascript"]]),
+  ...["studio","lab","art","viewer","protocol","serial","notes"].map(name => [`/lab/${name}.mjs`, [`lab/${name}.mjs`, "text/javascript"]]),
   ["/guide.mjs", ["guide.mjs", "text/javascript"]],
   ["/index.html", ["index.html", "text/html"]],
   ["/", ["index.html", "text/html"]],
@@ -391,14 +391,14 @@ try {
     };
   })()`);
   assert.equal(docs.status, 200);
-  assert.equal(docs.sections, 8, "Every document must render a section");
+  assert.equal(docs.sections, 9, "Every document must render a section");
   assert.ok(docs.tables >= 3, "Markdown tables must render");
-  assert.equal(docs.toc, 8);
+  assert.equal(docs.toc, 9);
 
-  // Public pages offer one product and no migration choices.
+  // Fusion is named for migration and the CHIRP driver. Only ClearWave is offered.
   for (const page of (preview ? ["index.html", "docs.html"] : ["index.html", "flasher.html", "docs.html"])) {
     const body = await evaluate(`fetch("${page}").then(r => r.text()).then(html => new DOMParser().parseFromString(html, "text/html").body.textContent)`);
-    assert.doesNotMatch(body, /fusion|\btrial\b|clearwave native|native clearwave/i);
+    assert.doesNotMatch(body, /install fusion|\btrial\b|clearwave native|native clearwave/i);
   }
   await evaluate('document.querySelector("header nav a[href=\'/lab\']").click()');
   await retry(() => evaluate('document.querySelector("#connect")?.disabled === false'));
@@ -531,7 +531,23 @@ try {
           const plain = [...bytes.slice(4, -4)].map((b, i) => b ^ mask[i % 16]);
           const type = plain[0] | plain[1] << 8, p = plain.slice(4);
 
-          if (type === 0x7c13) {
+          if (type === 0x7c1f) {
+            const log = new Uint8Array(84);
+            log.set([1,0,1,2]);
+            new DataView(log.buffer).setUint32(4,14552500,true);
+            log[23]=1;
+            stream.enqueue(encode(0x7c9f,log));
+          } else if (type === 0x7c1b) {
+            window.artBytes = [];
+            stream.enqueue(encode(0x7c9b, Uint8Array.of(0)));
+          } else if (type === 0x7c1c) {
+            window.artBytes.push(...p.slice(1,129));
+            stream.enqueue(encode(0x7c9c, Uint8Array.of(0,p[0])));
+          } else if (type === 0x7c1d) {
+            stream.enqueue(encode(0x7c9d, Uint8Array.of(0)));
+          } else if (type === 0x7c1e) {
+            stream.enqueue(encode(0x7c9e, Uint8Array.of(0,p[0],...window.artBytes.slice(p[0]*128,p[0]*128+128))));
+          } else if (type === 0x7c13) {
             stream.enqueue(encode(0x7c94,Uint8Array.of(loaded.length,window.appLimit ?? 64,p[0],Math.min(7,loaded.length-p[0]),...loaded.slice(p[0],p[0]+7).flat())));
           } else if (type === 0x7c15) {
             // The slot map: window.slots holds [kind, name] pairs; blank by default.
@@ -623,10 +639,37 @@ try {
   await send("Page.removeScriptToEvaluateOnNewDocument",{identifier});
   assert.equal(await evaluate('sent.length >= 2 && !window.installed'), true);
   await labShot("apps");
+  await evaluate(`document.querySelector('.tabs a[href="#boot"]').click()`);
+  await delay(120);
+  await labShot("boot");
+  await evaluate(`(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width=128; canvas.height=64;
+    canvas.getContext("2d").fillRect(0,0,64,64);
+    const file = new File([await new Promise(r=>canvas.toBlob(r))],"half.png",{type:"image/png"});
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    const input = document.querySelector("#art-file");
+    input.files=transfer.files;
+    input.dispatchEvent(new Event("change"));
+  })()`);
+  await retry(() => evaluate('document.querySelector("#art-status").textContent.includes("half.png")'));
+  await evaluate('window.confirm=()=>true; document.querySelector("#art-write").click()');
+  await retry(() => evaluate('document.querySelector("#art-status").textContent.includes("verified")'));
+  assert.ok(await evaluate('artBytes.length===1024 && artBytes.every((b,i)=>b===(i%128<64?255:0))'));
+  await evaluate('document.querySelector("#art-reset").click()');
+  assert.equal(await evaluate('document.querySelector("#art-ink").textContent'),"4% ink");
+  await evaluate('document.querySelector("#art-read").click()');
+  await retry(() => evaluate('document.querySelector("#art-status").textContent.includes("loaded")'));
+  assert.equal(await evaluate('document.querySelector("#art-ink").textContent'),"50% ink");
+  await evaluate("delete window.confirm");
   await evaluate(`document.querySelector('.tabs a[href="#remote"]').click()`);
   const mirror = await evaluate(pixels);
   assert.equal(mirror.filter(x => x === 39).length, 256);
   assert.equal(await evaluate('document.querySelector("#controls").disabled'), false);
+  await evaluate('document.querySelector("#log-read").click()');
+  await retry(() => evaluate('document.querySelector("#log-table tbody").textContent.includes("145.52500")'));
+  assert.equal(await evaluate('document.querySelector("#log-table tbody").rows.length'),2);
   // Remote keypad: every key goes to the radio as record 6, also from the keyboard.
   await evaluate('document.querySelector("#keypad [data-key=\'0\']").click()');
   await retry(() => evaluate('JSON.stringify(window.remote) === "[6,0]"'));
@@ -763,6 +806,25 @@ try {
   if (process.env.CW_TEST_DEMOS && publishedApps.length) {
     await evaluate('location.href="/"');
     await retry(() => evaluate('document.querySelector("#sim-status")?.dataset.ready === "true" && document.querySelector("#demo-picker")?.value === ""'));
+    // Capture the real simulator and LCD for social previews, without test controls.
+    if (!preview) {
+      await evaluate(`(() => {
+        const style = document.createElement("style");
+        style.id = "share-layout";
+        style.textContent = [
+          ".home .hero {position:fixed;inset:0 auto auto 0;width:1200px;height:630px;background:#fafbf8;padding:0 74px;display:grid;grid-template-columns:1fr 460px;gap:40px;align-items:center;z-index:1000}",
+          ".hero-copy {display:block}.hero-copy .eyebrow{font-size:18px}.home .hero-copy h1{font-size:88px;margin:26px 0}",
+          ".hero-copy .lede {font-size:29px;max-width:530px;line-height:1.4}",
+          ".home .hero .hero-copy > :nth-child(n+4),.device-strip{display:none!important}",
+          ".home .hero .device {height:710px;min-height:0;transform:scale(.81);margin:-40px 0;transform-origin:center}",
+          ".home .hero .hero-copy:after{content:'OPEN SOURCE    /    EXPERIMENTAL BETA';display:block;white-space:pre;font:600 16px monospace;letter-spacing:1px;color:#245d50;margin-top:40px}"
+        ].join(" ");
+        document.head.append(style);
+      })()`);
+      const card = await send("Page.captureScreenshot", {format:"png",clip:{x:0,y:0,width:1200,height:630,scale:1}});
+      await writeFile("target/clearwave-simulator/share.png", Buffer.from(card.data,"base64"));
+      await evaluate('document.querySelector("#share-layout").remove()');
+    }
     await labShot("home");
     assert.deepEqual(await evaluate('[...document.querySelector("#demo-picker").options].slice(1).map(o=>o.value).sort()'),
       publishedApps.map(app => app.id).sort());
@@ -823,7 +885,25 @@ try {
     for (let i = 0; i < 120 && await evaluate('document.querySelector("#download-backup").disabled'); i++) await delay(500);
     assert.equal(await evaluate('document.querySelector("#download-backup").disabled'), false, "virtual backup did not finish");
     assert.equal(await evaluate('document.querySelector("#backup-next").disabled'), true);
-    await evaluate('document.querySelector("#download-backup").click()');
+    await evaluate(`(() => {
+      const byId = id => document.getElementById(id);
+      const original = URL.createObjectURL.bind(URL);
+      window.saved = [];
+      URL.createObjectURL = blob => { saved.push(blob); return original(blob); };
+      window.selectPair = (bad) => {
+        const input = byId("verify-files"), dt = new DataTransfer();
+        dt.items.add(new File([saved[0]], "backup.json"));
+        dt.items.add(new File([bad ? new Uint8Array(512) : saved[1]], "calibration.dat"));
+        input.files = dt.files;
+        input.dispatchEvent(new Event("change"));
+      };
+      byId("download-backup").click();
+    })()`);
+    await retry(() => evaluate('saved.length === 1'));
+    await evaluate('document.querySelector("#download-calibration").click(); selectPair(true)');
+    await retry(() => evaluate('document.querySelector("#backup-state").textContent.includes("do not match")'));
+    assert.equal(await evaluate('document.querySelector("#backup-next").disabled'), true);
+    await evaluate('selectPair(false)');
     await retry(() => evaluate('!document.querySelector("#backup-next").disabled'));
     await evaluate('document.querySelector("#backup-next").click()');
     await retry(() => evaluate('!document.querySelector("#firmware-next").disabled'));
@@ -897,7 +977,7 @@ try {
 
   await evaluate('document.querySelector("header nav a[href=\'/lab\']").click()');
   await retry(() => evaluate('document.querySelector("#connect")?.disabled === false'));
-  for (const id of ["remote","apps","create","firmware"]) {
+  for (const id of ["remote","apps","create","boot","firmware"]) {
     await evaluate(`document.querySelector('.tabs a[href="#${id}"]').click()`);
     assert.equal(await evaluate('document.documentElement.scrollWidth <= 360'), true, "Lab overflow on "+id);
     await labShot("mobile-"+id);

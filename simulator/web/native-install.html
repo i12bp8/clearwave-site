@@ -42,10 +42,10 @@
       <!-- 1. Connect -->
       <section class="card step" data-step="connect" aria-labelledby="connect-title">
         <h2 id="connect-title">Connect your radio</h2>
-        <p>In desktop Chrome or Edge, select your programming cable when prompted. Connecting leaves the firmware unchanged.</p>
+        <p>Use desktop Chrome or Edge with a CH340 programming cable (1A86:7523). Close CHIRP and Lab first. Start in normal receive mode with VOX off. If cable use has ever triggered transmission, keep the radio off and use an existing backup.</p>
         <aside class="caution"><strong>Verify the board before connecting</strong>Hardware testing is limited. Use a UV-K5(8) V3 with a verified PY32F071 board and factory bootloader 7.00.07. Stop if the version is unclear. The cable cannot identify the board.</aside>
         <details><summary>Coming from another firmware?</summary>
-          <p>On a radio safe to connect, use Read backup. It works on Quansheng stock firmware 7.x and on other compatible firmware. If yours cannot, the next step names the firmware it found and accepts an existing backup from this exact radio. Without one you cannot continue.</p>
+          <p>On a radio safe to connect, use Read backup. Lab recognizes Fusion 7.0.0 and compatible Quansheng stock 7.x layouts. If yours cannot, the next step names the firmware it found and accepts an existing backup from this exact radio. Without one you cannot continue.</p>
         </details>
         <p class="note" id="local-check" hidden></p>
         <div class="row">
@@ -67,6 +67,11 @@
         </div>
         <div class="meter"><span id="backup-bar"></span></div>
         <p class="note" id="backup-state" role="status"></p>
+        <div id="verify-panel" hidden>
+          <label for="verify-files"><strong>Check your saved files</strong></label>
+          <p>Choose the downloaded backup JSON and calibration.dat together. Lab compares both files locally. You can rename them if you keep the extensions.</p>
+          <input type="file" id="verify-files" multiple accept=".json,.dat">
+        </div>
         <aside class="note-box" id="fresh-note" hidden><strong>A clean start on every radio</strong>After installing, a radio that has not been set up yet shows <em>Welcome</em> once. Press M there to erase the old channels, settings, apps, voice prompts and logs and start with PMR446 channels 1&ndash;16; EXIT asks again next time. The factory calibration is never erased. Keep this backup to go back.</aside>
         <details id="older">
           <summary>Use a backup you saved earlier</summary>
@@ -107,7 +112,7 @@
           <div class="check-heading"><strong>Before you install</strong><span id="check-count" role="status"></span></div>
           <div class="checks">
             <label><input type="checkbox" id="ack-radio" class="ack"><span>I checked the label and board. This is a UV-K5(8) V3 with a PY32F071.</span></label>
-            <label><input type="checkbox" id="ack-brick" class="ack"><span>I have my backup and understand the risk of a failed install.</span></label>
+            <label><input type="checkbox" id="ack-brick" class="ack"><span>I have a matching firmware recovery image and know how to restore this radio. I understand the risk of a failed install.</span></label>
             <label id="tx-warnings" hidden><input type="checkbox" id="ack-tx" class="ack"><span>I’ll use licensed bands, connect an antenna or dummy load before PTT and test on a dummy load first. <a href="docs.html#doc-transmit" target="_blank" rel="noopener">Transmit guide ↗</a></span></label>
             <label><input type="checkbox" id="confirm" class="ack"><span>The battery is charged. I’ll keep power and cable connected until the transfer finishes.</span></label>
           </div>
@@ -132,8 +137,8 @@
       <!-- 6. Done -->
       <section class="card step" data-step="done" aria-labelledby="done-title" hidden>
         <h2 id="done-title">Done</h2>
-        <p id="done-open">Transfer acknowledged. Switch off and restart normally. At Welcome, M erases existing settings, channels and apps. EXIT postpones setup. Once ready, open Apps in Lab to add FM Radio.</p>
-        <div class="row"><a href="/lab" class="return-lab">Return to Radio Lab →</a><button class="quiet" id="again">Start over</button></div>
+        <p id="done-open">Transfer acknowledged. Switch off and restart normally. At Welcome, M erases existing settings, channels and apps. EXIT postpones setup. After setup, press M then 4 to scan. Use one cable program at a time.</p>
+        <p><a href="docs.html#doc-chirp">Program channels with CHIRP</a> · <a href="docs.html#doc-apps">Install your first app</a></p><div class="row"><a href="/lab" class="return-lab">Return to Radio Lab →</a><button class="quiet" id="again">Start over</button></div>
       </section>
 
       <div class="problem" id="problem" role="alert" hidden>

@@ -34,6 +34,8 @@
 | If you want to… | Open |
 | --- | --- |
 | Test the keypad with sample signals | [Simulator](https://i12bp8.github.io/clearwave-site/) |
+| Program channels and modes | [CHIRP guide](https://i12bp8.github.io/clearwave-site/docs.html#doc-chirp) |
+| Make a custom startup screen | [Boot image](https://i12bp8.github.io/clearwave-site/lab/#boot) |
 | Check a radio running another firmware | [Compatibility and backups](https://i12bp8.github.io/clearwave-site/docs.html#doc-lab) |
 | Try catalog apps without a radio | [Simulator](https://i12bp8.github.io/clearwave-site/) (M then 5) |
 | Build your own app with the Rust SDK | [Create](https://i12bp8.github.io/clearwave-site/lab/#create) |

@@ -99,7 +99,7 @@ async function start() {
   function guide() {
     const hint = wasm.cw_hint();
     const screen = hint % 10;
-    const selected = hint === 6 ? 0
+    const selected = hint === 6 || hint === 138 ? 0
       : hint === 91 ? 6
       : [7, 8].includes(screen) ? 4 : screen;
     shortcuts.forEach((button, i) => button.setAttribute("aria-pressed", String(selected === i + 1)));
@@ -109,6 +109,7 @@ async function start() {
       : hint === 142 ? "The app is transmitting in simulation. Nothing is sent. Your band, power and time limit apply."
       : hint === 120 ? "Simulation only. Release PTT in Hold mode or tap again in OnePush. No microphone or radio is used."
       : hint === 135 ? "Cable import is available on the radio. This preview cannot access a cable."
+      : hint === 138 ? "RF log. Use the arrows to browse, ✱ to filter and M to tune. EXIT returns home."
       : hint === 137 ? "First start on a real radio: M erases the old data and starts on PMR446, keeping calibration. EXIT asks again next time."
       : hint === 103 ? "Choose with ↑ or ↓. M changes the home display or switches Light on RX. EXIT goes back."
       : hint === 106 ? "Save the current frequency as a channel, rename it, choose its scan list or delete it."
