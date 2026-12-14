@@ -98,6 +98,12 @@ def verify_apps(folder):
     return catalog
 
 
+# Tested on a physical radio. New builds require a fresh digest review.
+TESTED_PACKAGES = {
+    ("spectrum", "0.2.1"): "5308b4a6cb3d70b56d01330bf230ee04657f1d44c0aff33e47806003a1f734d0",
+}
+
+
 def community_catalog(folder, candidates, owner, revision):
     """Keep approved packages byte-identical and validate every new listing."""
     reviewed = {app["id"]: app for app in verify_apps(folder)}
@@ -114,7 +120,7 @@ def community_catalog(folder, candidates, owner, revision):
             previous["tested"] = True
             catalog.append(previous)
             continue
-        entry["tested"] = False
+        entry["tested"] = TESTED_PACKAGES.get((name, entry["version"])) == entry["sha256"]
         entry["source"] = f"https://github.com/{owner}/clearwave-apps/tree/{revision}/radio-apps/{name}"
         shutil.copyfile(candidates / entry["file"], folder / entry["file"])
         catalog.append(entry)
